@@ -1,10 +1,11 @@
 # Cursor marketplace root files
 
-Copy **this directory's contents** (not the folder name) to the **GitHub repo root** of `zhaobolun-code/ai-gates`, as a sibling of `.ai-gates/`:
+Copy the files listed below from this directory to the GitHub repo root of `zhaobolun-code/ai-gates`, as a sibling of `.ai-gates/`.
+
+Do not copy this README.md. The repository root `README.md` is the English homepage. Copying this file over it replaces that homepage.
 
 ```text
-.ai-gates/                 # library (already on GitHub)
-.cursor-plugin/plugin.json  # from this folder
+.cursor-plugin/plugin.json
 plugin-hooks.json
 assets/logo.svg
 skills/ai-gates/SKILL.md
