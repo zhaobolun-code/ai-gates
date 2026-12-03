@@ -4,7 +4,7 @@
 
 ## 默认读取预算
 
-1. **基线**：`agent-entry-route.md` + `.cursor/project-context.md` 的「先读哪一节」及它点名的节（若有）+ 当前岗 `SKILL.md` checklist；**整份项目说明不进基线**；**CORE 全文不在基线**。每轮写给人看的话另读 `human-voice.md`，不占下面的 1～2 份名额。隔离审核子窗不在这条基线里，只读派发白名单。
+1. **基线**：停在 Express 时只读 `resident.md` 和这一刀的 `lane-express.md`，不读 `human-voice.md`、项目说明、岗位卡或其它 reference。离开 Express 之后才是 `agent-entry-route.md` + `.cursor/project-context.md` 的「先读哪一节」及它点名的节（若有）+ 当前岗 `SKILL.md` checklist；**整份项目说明不进基线**；**CORE 全文不在基线**。离开 Express 之后，写给人看的话另读 `human-voice.md`，不占下面的 1～2 份名额。隔离审核子窗不在这条基线里，只读派发白名单。Standard / Full 仍按触发装 1～2 份 reference。
 2. **任务白名单**：当前 `未完成.md` / Mandatory、模块 README 风险短段、真实源码/diff、命中的 lessons 行、**有则整节装载的认知卡片**（project-context「热路径认知卡片 / 代码认知卡片」）；这些不是 reference 预算，不得为省 Token 跳过。
 3. **Reference**：每个阶段默认最多点名 1～2 份；新需要出现时优先替换已完成用途的 reference，不累积整包。确有硬规则冲突可超出，但交接须写理由与文件名。
 
@@ -54,8 +54,8 @@
 | 外部事实 / API / 文档调研（开子窗） | `research-task.md` |
 | 用户点名「外仓对照」；加载 ≠ 启用；PM 提示 ≠ 启用；禁止每窗必搜 GitHub | `external-compare.md` |
 | 改 `hooks/*.ps1` 或 `hooks.json`，或点名门禁短表。零日志不拆；本表不自动升降门禁 | `hook-gates.md` |
-| 车道已判为 Express。只装这一张，不装其余车道卡 | `lane-express.md` |
-| 车道已判为 Auto。只装这一张，不装其余车道卡 | `lane-auto.md` |
+| 停在 Express。只装 resident 之后这一张，不装 human-voice、project-context、岗位卡或其余车道卡 | `lane-express.md` |
+| 人在本条消息点名「Auto车道」，或正在回答这个环，或这环没跑完。只装这一张，不写入 lane | `lane-auto.md` |
 | 车道已判为 Direct。只装这一张，不装其余车道卡 | `lane-direct.md` |
 | 车道已判为 Standard。只装这一张，不装其余车道卡 | `lane-standard.md` |
 | 车道已判为 Full。只装这一张，不装其余车道卡 | `lane-full.md` |
@@ -105,7 +105,7 @@
 | 止损和热度对照 | `stop-loss-heat-compare.md` |
 | 技术负责人接入 | `tl-onboarding.md` |
 | 对人说话 | `user-visible-states.md` |
-| 每轮给人看的话（已在基线，不另占名额）；周报骨架和删腔见周报模板。隔离审核子窗不读 | `human-voice.md` |
+| 离开 Express 之后，每轮给人看的话（不另占名额）。Express 不读。周报骨架和删腔见周报模板。隔离审核子窗不读 | `human-voice.md` |
 | 点名执行文档黄金样例 | `执行文档黄金样例.md` |
 
 ## 按岗加载

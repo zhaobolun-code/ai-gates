@@ -27,11 +27,11 @@
 - 已有 `.codegraph/` 或 `codegraph` CLI 可用 → 记「已就绪」，提示必要时重载 Cursor（Codex 用户重开会话）。
    - 未安装 → **先征得用户同意**，再执行 `codegraph install --platform cursor` 与 `codegraph init`；失败则给出手动命令与 [codegraph-probe.md](./codegraph-probe.md)。
 6. 输出白话汇总：**已完成 / 跳过 / 失败 / 仍须你填**。模型路由未答时，汇总里必须带上那一句询问。
-7. **你下一步**：模型路由仍是占位时，下一动作就是等用户回答并写入，不要先开工。已答或已有 slug 后，再引导编辑技术栈、车道升级表、至少 1～2 条回归索引，填完后跑 `sync-regression-index.ps1`；然后可用 `PM + 需求` 开工。**车道升级表**不封车道（与 CORE §四车道判定同步）：每一刀开工 Express。近 20 天失败次数到 2 / 4 / 6 只写建议句，确认或点名才改这一刀。禁止写成「文件数到 3 个进 Direct」或「API 最低 Standard」。
+7. **你下一步**：模型路由仍是占位时，下一动作就是等用户回答并写入，不要先开工。已答或已有 slug 后，再引导编辑技术栈、车道升级表、至少 1～2 条回归索引，填完后跑 `sync-regression-index.ps1`；然后直接说要做的事。**车道升级表**不封车道（与 CORE §四车道判定同步）：每一刀开工 Express。近 20 天失败次数到 2 / 4 / 6 只写建议句，确认或点名才改这一刀。禁止写成「文件数到 3 个进 Direct」或「API 最低 Standard」。
 
 ## 用户可见输出（强制）
 
-初始化轮**不做**四车道派岗；仍须首行内部 `[PM]`，面向用户只输出白话：
+初始化轮**不做**四车道派岗，不要求回复里出现字面 `[PM]`。面向用户只输出白话：
 
 | 块 | 内容 |
 | --- | --- |
@@ -40,9 +40,11 @@
 | 模型路由 | 占位或缺失 → 问高档位和低档位各用哪个模型；已有具体 slug → 跳过 |
 | 下一步清单（引导式） | `-Apply` 后按序输出：① init-project-context（自动，不覆盖）② rules 对齐 ③ CodeGraph（可选，须同意）④ 询问模型路由 ⑤ 人工填写回归索引等 |
 | 仍须你填 | 模型路由（未回答时）、技术栈、回归索引（至少 1～2 条）、车道升级表（可选） |
-| **你下一步** | 明确下一动作（改配置 / 同意装 CodeGraph / 重载 Cursor 或 Codex 重开会话 / 用 `PM + 需求` 开工） |
+| **你下一步** | 明确下一动作（改配置 / 同意装 CodeGraph / 重载 Cursor 或 Codex 重开会话 / 直接说要做的事） |
 
 ## 脚本入口
+
+Windows 示例用 `powershell`；macOS / Linux 安装 PowerShell 7 后用 `pwsh` 执行同一份 `.ps1`。没有 pwsh 时先安装解释器，不能宣称这些体检命令已运行。
 
 ```powershell
 # 仅探测（默认；零副作用）
@@ -69,12 +71,33 @@ Agent 应优先 `-Apply` 做安全创建；`-InstallCodeGraph` **仅在用户明
 
 ## 检查健康（doctor）
 
-用户说「检查健康」或 `doctor` 时，必须跑：
+下面两条示例是 Windows 命令；macOS / Linux 将命令开头的 `powershell` 换为 `pwsh`，参数不变。
+
+用户说「检查健康」或 `doctor` 时，跑下面两条只读探针。不安装，不覆盖，也不证明钩子已经在这个客户端里触发过。
+
+1. 版本核对（只比版本，不克隆、不改文件）：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .ai-gates/scripts/install-ai-gates.ps1 -CheckUpdate
 ```
 
-stdout 含字面 `UPDATE AVAILABLE` 时，用户可见正文必须有「有新版本，需要更新。」`UP TO DATE`、`NOT INSTALLED`、`CHECK FAILED` 不说这句。
+脚本实际打印且只认这四句：`UPDATE AVAILABLE`、`UP TO DATE`、`NOT INSTALLED`、`CHECK FAILED`。stdout 含字面 `UPDATE AVAILABLE` 时，用户可见正文必须有「有新版本，需要更新。」其余三句不说这句。检查健康不得改跑不带 `-CheckUpdate` 的 `install-ai-gates.ps1`，不得下载或覆盖 skills/hooks/scripts，即使用户确认也不装。
 
-检查健康不得跑不带 `-CheckUpdate` 的 `install-ai-gates.ps1`，不得下载或覆盖 skills/hooks/scripts，即使用户确认也不装。
+2. 本地初始化与接线探测（不加 `-Apply`，零副作用，脚本末尾 `exit 0`）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .ai-gates/scripts/pm-init.ps1
+```
+
+传送门建好后，`.cursor/scripts/pm-init.ps1` 是同一份文件。探针只打印这些状态：
+
+| 项 | 状态 |
+| --- | --- |
+| project-context | `present` / `missing` |
+| regression-index.yaml | `present` / `missing` |
+| AGENTS.md | `present` / `missing` |
+| doc-root | `present` / `missing` |
+| CodeGraph | `ready` / `partial` / `missing` |
+| machine-hooks | `not-wired` 当运行时码是 `hooks_not_wired_no_pwsh` 或 `hooks_command_is_powershell`；`windows_powershell` 写 `interpreter-ok`；`unix_pwsh` 也写 `interpreter-ok`，明细写明解释器在场不等于客户端已接线。缺少 `check-hooks-policy.ps1` 时写 `unknown` |
+
+`hooks_not_wired_no_pwsh` 是没有 pwsh。`hooks_command_is_powershell` 是活动命令仍由 `powershell` 启动，或启动器认不出来；这时即使 pwsh 已安装也不算接上。`unix_pwsh` 只表示活动命令指向 pwsh 或 `invoke-pwsh.sh`，并且解释器找得到。`Wired` 在这个码上仍是 false。没有单独的运行时回放。结尾两句是 `Probe only...` 和 `After user consent...`。`-Apply` 不属于检查健康。Windows 上这条探针仍打印 `windows_powershell`。

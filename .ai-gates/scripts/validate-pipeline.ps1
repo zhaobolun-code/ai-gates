@@ -344,9 +344,10 @@ try {
             "test-codex-hooks.ps1",
             "test-evidence-gates.ps1",
             "test-install-tree.ps1",
-            "test-instability-ledger.ps1",
             "test-plugin-hook-skip.ps1",
-            "test-knowledge-gap.ps1"
+            "test-knowledge-gap.ps1",
+            "test-macos-pwsh-support.ps1",
+            "test-file-heat.ps1"
         )
         $fogCard = Join-Path $scriptDir "query-fog-card.ps1"
         if (-not (Test-Path -LiteralPath $fogCard)) {

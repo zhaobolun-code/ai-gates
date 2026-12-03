@@ -16,13 +16,13 @@ ai-gates 是装在项目里的一道护栏。你用平时的话提需求。每�
 
 ## 和 5.4.0 的差别
 
-6.0.0 默认快车道。auto 车道要你点名「Auto车道」才用。近 20 天将改的文件失败次数到 2，建议直通；到 4，建议标准道；到 6，建议完整流程。最近一次须是失败。你确认或点名，这一刀才换。你不回，就停在快车道。下一刀重新从快车道起。
+6.0.0 默认快车道。auto 车道要你在这一条消息点名「Auto车道」才用。环还没做完时，下一句仍按那张卡。近 20 天将改的文件失败次数到 2，建议直通；到 4，建议标准道；到 6，建议完整流程。最近一次须是失败。你确认或点名，这一刀才换。你不回，就停在快车道。下一刀重新从快车道起。
 
 | | 5.4.0 | 6.0.0 |
 | --- | --- | --- |
 | 没点名车道时 | 少于 3 个业务文件，且不是在设计核心逻辑，走快车道。3 个及以上，或这刀在设计核心逻辑，走直通。接口、存档、跨模块、说不清，升标准道。快车道命中止损，也升标准道。核心逻辑指新写或改写判定、控制流、守恒、通断或方向 | 文件个数、是不是核心逻辑、接口、存档、跨模块、说不清、止损，都不改标签。只按失败次数写建议 |
 | 你不回建议 | 上面这些条件直接定档 | 停在快车道 |
-| 人点名「Auto车道」 | 没有这一条 | 不进四条路由。要你点名才启动。先问清，你回「准」后写文档，用 UnitySkills 先测、再改、再测，同一失败连续 3 次就停。通过后隔离审，你再回一次「准」才提交。你没点名，停在快车道 |
+| 人点名「Auto车道」 | 没有这一条 | 不进四条路由。要你在这一条消息点名才启动。先问清，你回「准」后写文档，用 UnitySkills 先测、再改、再测，同一失败连续 3 次就停。通过后隔离审，你再回一次「准」才提交。环还没做完时下一句仍按那张卡。这一条没点名、环也没开始，停在快车道 |
 
 ## 安装
 
@@ -34,7 +34,7 @@ ai-gates 是装在项目里的一道护栏。你用平时的话提需求。每�
 请把 ai-gates（AI 开发流水线技能包）从 https://github.com/zhaobolun-code/ai-gates 安装到当前项目，替代手动下载和解压。初始化不在这一步完成：
 - 取最新 release tag，克隆/下载到临时目录；校验根目录有 .ai-gates/ 且 skills/VERSION 是合法 x.y.z 并等于该 tag，不符就停下。
 - 把临时 .ai-gates/ 的 skills/hooks/scripts/rules/codex/claude、根文档、hooks.json、link-platform.*、LICENSE 复制到项目根 .ai-gates/；若已装过，先比对版本，仅更新时替换，保留 project-context、mcp.json、hooks-log、tmp、verify、regression-*、pipeline-* 等项目状态。
-- 运行 link-platform.ps1 建传送门，写 install-info.json。macOS / Linux 若用 link-platform.sh，只用于建传送门，不是整套一键安装。机器拦截仍要 PowerShell 7，登记命令名仍是 powershell。
+- 运行 link-platform.ps1 建传送门，写 install-info.json。macOS / Linux 先安装 PowerShell 7（命令名 `pwsh`）。有 pwsh 时运行 `pwsh -NoProfile -File .ai-gates/link-platform.ps1`；只解压、还没有 pwsh 时运行 `bash .ai-gates/link-platform.sh`。两条都会建传送门。Unix 的钩子命令写在项目侧，由 `hooks/invoke-pwsh.sh` 找 pwsh，不改中央库里的 `powershell` 命令。没有 pwsh，或项目侧命令仍是 `powershell`，状态都是 `not-wired`。解释器找得到也不等于这个客户端已经触发过钩子。
 - 运行 pm-init.ps1 -Apply，只生成 .cursor/project-context.md 等说明文件。不加 -Apply 只探测、不生成。不代替我选模型，不要说已经可以开工。回归索引可后补。
 - 完成后报告版本与传送门状态，请我先说「检查健康」。项目说明和模型等我说「初始化」。
 动手前先列计划等我确认；失败或网络问题不要改文件，给出手动下载方案。
@@ -43,13 +43,18 @@ ai-gates 是装在项目里的一道护栏。你用平时的话提需求。每�
 ### 另外两种
 
 - Windows 上一条命令：`powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/zhaobolun-code/ai-gates/main/.ai-gates/scripts/install-ai-gates.ps1 | iex"`
-- 从 [Releases](https://github.com/zhaobolun-code/ai-gates/releases/latest) 下压缩包，解压到项目根（包里就是 `.ai-gates/`）。
+- macOS / Linux 没有这条 irm 命令。先安装 PowerShell 7（微软安装包，或 Mac 上 `brew install --cask powershell`）。装好后在项目根运行 `pwsh -NoProfile -File .ai-gates/link-platform.ps1`。包已经解压但本机还没有 pwsh 时，运行 `bash .ai-gates/link-platform.sh`。它会把项目侧钩子命令写成 `invoke-pwsh.sh`；pwsh 出现之前，检查健康仍是 `not-wired`。
+- 从 [Releases](https://github.com/zhaobolun-code/ai-gates/releases/latest) 下压缩包，解压到项目根（包里就是 `.ai-gates/`）。解压本身不建传送门。Windows 接着运行 `link-platform.ps1`。Mac / Linux 按上面的 pwsh 或 bash 命令。
 
-Mac 和 Linux 没有整套一键安装。`.sh` 只用来建传送门。
+Windows 的一条 irm 命令不要拿到 Mac 上跑。项目中央库钩子在 Windows 上仍由 PowerShell 5.1 的 `powershell` 启动；Cursor 市场插件统一用 `pwsh`，Windows 用户启用该插件也需安装 PowerShell 7。
+
+当前自动验证已通过 Windows PowerShell 5.1、Windows 上的 PowerShell 7.6.10 LTS x86、Unix 模式的安装夹具，以及 Git Bash 启动器真实调用 pwsh 的测试；POSIX 符号链接生命周期测试因本机权限不足跳过。原生 macOS 和各客户端实际触发钩子仍需 Mac 实机验收，不把 Windows 或 Git Bash 通过当成 Mac 通过。
 
 ## 装完怎么用
 
-安装到这里为止：文件在，传送门（各软件的入口文件）建过，安装信息写下了。先说「检查健康」，看钩子（自动拦截）接上没有，并核对有没有新版本。
+顺序是：包放在 `.ai-gates/`，用 `link-platform.ps1` 或 `link-platform.sh` 建传送门，再说「检查健康」，最后你说「初始化」才选模型。一键安装会自己建传送门。手动解压不会。
+
+「检查健康」只做两件只读的事：核对有没有新版本，以及不加 `-Apply` 地探测项目说明、文档根、CodeGraph 和解释器在不在。它不安装，也不证明钩子已经在你这个软件里触发过。
 
 初始化是下一步。你说「初始化」，它才问高档和低档各用哪个模型，并请你确认项目说明。贴上面那段时，脚本只会把说明文件建出来，不会替你选模型。回归索引可以后补，不填也能开工。
 
@@ -61,12 +66,12 @@ Mac 和 Linux 没有整套一键安装。`.sh` 只用来建传送门。
 | --- | --- | --- |
 | 准 | approve | 同意这个方案，或同意记下来 |
 | 初始化 | init | 第一次把项目说明填上 |
-| 检查健康 | doctor | 看入口文件和拦截接上没有，并核对有没有新版本 |
+| 检查健康 | doctor | 只读核对版本，并探测项目说明、文档根、CodeGraph 和解释器。不安装，也不证明钩子已经触发 |
 | 升级 | upgrade | 把这套护栏更新到新版本 |
 
 ## 各家软件拦不拦得住
 
-Windows 用系统自带的 PowerShell。Mac 和 Linux 要另装 PowerShell 7，命令叫 `pwsh`。只有 `pwsh`、没有 `powershell` 时，拦截不会启动，检查健康会报错，不算装好。两个都没有，就只剩对话里的规则。
+Windows 项目级中央库使用系统自带的 PowerShell 5.1，命令仍是 `powershell`；macOS / Linux 项目级接线使用 PowerShell 7（`pwsh`）及 `hooks/invoke-pwsh.sh`。Cursor 市场插件的 `plugin-hooks.json` 在所有平台统一使用 `pwsh`，因此 Windows 用户若走市场插件入口也要另装 PowerShell 7；没装时插件钩子不能运行且按 fail-open 放行，Windows 项目级 5.1 接线不受影响。项目级检查显示 `not-wired` 时，解释器或活动命令尚未适配；显示 `interpreter-ok` 只证明能启动解释器，不证明 Cursor、Claude、Codex 或 Copilot 实际触发过钩子。Trae 仍然没有机器钩子。
 
 | 你用的 | 实际情况 |
 | --- | --- |
@@ -76,11 +81,11 @@ Windows 用系统自带的 PowerShell。Mac 和 Linux 要另装 PowerShell 7，�
 | Claude Code | 能拦。有没有接上，看检查健康 |
 | Trae | 没有自动拦截，规则还在 |
 
-检查健康看的是入口文件和拦截接上没有。业务代码写入不再查 `[PM]`，放行代号是 `business_write`。改技能包里的设施文件，仍要本会话 120 分钟内写过 `.ai-gates/CHANGELOG.md`。放行不说明这一条已经做完判定，也不说明这次改动审过或验收过。命令认不出、状态文件读坏时，这道检查会放过。拦截不是绝对边界。被拦住以后怎么办，写在[使用指南](./USER-GUIDE.md)里。
+检查健康看的是版本和上面那几项探测，不回放钩子有没有真正拦过一次。业务代码写入不再查 `[PM]`，放行代号是 `business_write`。改技能包里的设施文件，仍要本会话 120 分钟内写过 `.ai-gates/CHANGELOG.md`。放行不说明这一条已经做完判定，也不说明这次改动审过或验收过。命令认不出、状态文件读坏时，这道检查会放过。拦截不是绝对边界。被拦住以后怎么办，写在[使用指南](./USER-GUIDE.md)里。
 
 ## 四条车道
 
-默认是快车道。直通、标准道、完整流程要你确认或点名。人点名「Auto车道」才另外走提问、先测、再改。它不进这四条。你没点名，停在快车道。助手自己写上「Auto车道」，不算点名。它主要防四种情况：没判定就改，没测就说通过，小改走了全套，同一错换个皮再来。
+默认是快车道。直通、标准道、完整流程要你确认或点名。人在这一条消息点名「Auto车道」才另外走提问、先测、再改。它不进这四条，也不写成车道名。你正在回答这个环，或这环还没做完，下一句仍按那张卡，不必再写一遍。这一条没点名、环也没开始，就停在快车道。助手自己写上「Auto车道」，不算点名。它主要防四种情况：没判定就改，没测就说通过，小改走了全套，同一错换个皮再来。
 
 | 档 | 什么时候 | 例如 |
 | --- | --- | --- |
@@ -89,7 +94,7 @@ Windows 用系统自带的 PowerShell。Mac 和 Linux 要另装 PowerShell 7，�
 | Standard | 你确认「建议标准道」或点名标准道。近 20 天失败次数到 4 才建议 | 这个文件近 20 天测挂过四次，你确认走标准道 |
 | Full | 你确认「建议完整流程」或点名完整流程。次数到 6 才建议 | 你点名走完整流程 |
 
-判完只读其中一张说明。不稳度账和文件失败次数是两本账，不加在一起。停写默认关。`治理信号` 和 `治理选择` 只在单独成行时记入不稳度账，开工仍直接说需求。
+判完只读其中一张说明。开工仍直接说需求。
 
 ## 记在这个项目里
 

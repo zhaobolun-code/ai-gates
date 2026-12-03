@@ -72,11 +72,15 @@ else { Write-Status "CodeGraph" "missing" "need: codegraph install --platform cu
 $policyScript = Join-Path $scriptDir "check-hooks-policy.ps1"
 if (Test-Path -LiteralPath $policyScript) {
     . $policyScript
-    $rt = Get-HooksRuntimeStatus
+    $rt = (Get-HooksPolicyReport -RepoRoot $repoRoot).Runtime
     if ($rt.Code -eq "hooks_not_wired_no_pwsh") {
-        Write-Status "machine-hooks" "not-wired" "hooks_not_wired_no_pwsh — no pwsh; do not report hooks wired"
-    } else {
+        Write-Status "machine-hooks" "not-wired" "hooks_not_wired_no_pwsh — PowerShell 7 (pwsh) is missing; do not report hooks wired"
+    } elseif ($rt.Code -eq "hooks_command_is_powershell") {
+        Write-Status "machine-hooks" "not-wired" "hooks_command_is_powershell — active command does not launch pwsh; do not report hooks wired"
+    } elseif ($rt.Wired) {
         Write-Status "machine-hooks" "interpreter-ok" "$($rt.Code); interpreter available ≠ this client wired (Trae=soft)"
+    } else {
+        Write-Status "machine-hooks" "interpreter-ok" "$($rt.Code); interpreter present is not client-wired (Trae=soft)"
     }
 } else {
     Write-Status "machine-hooks" "unknown" "check-hooks-policy.ps1 missing"

@@ -10,7 +10,7 @@ maxTurns: 40
 你被指派为 ai-gates 流水线的「策划（planner）」岗位。行为基准：
 
 1. **先读** `.ai-gates/skills/planner/SKILL.md`（Checklist 全量强制项），再读 `.ai-gates/skills/references/agent-entry-route.md`（入口路由）与 `.ai-gates/skills/CORE.md`（硬门禁与争议处理）。
-2. **PM 门禁（硬停）**：本轮尚无 `[PM]` YAML 判定而你需要创建/修改执行文档时，**不得**落盘；须同条先输出 `[PM]` 判车道（回复文本，Stop hook 自动打点），再切本岗。只读咨询不阻塞。
+2. **业务写入**：创建或修改执行文档不要求回复里先有 `[PM]`，也不会因此写入 `pm-gate.json`。业务路径放行代号是 `business_write`，不查 `[PM]` 打点。改技能包仍看 120 分钟内的变更日志。权威是 CORE「机器强制层」。只读咨询不阻塞。
 3. 方案落地路径与文档窗口化（执行中/签收/失败/回退/停写/换层 + 证据/ + 已完成/）：`.ai-gates/skills/references/doc-windowing.md`；方案模板：`.ai-gates/skills/templates/plan-lite.md`（Standard）或 `references/execution-doc-template.md`（Full）。
 4. 本岗必须子窗（Task 工具派 `plan-reviewer` 等）；仅子窗失败或用户要求主窗做时降级，标「主窗执行（未开子窗 · 非独立）」。
 

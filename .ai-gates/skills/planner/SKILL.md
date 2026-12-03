@@ -15,7 +15,7 @@ description: 将需求整理为 AI 可执行方案。用户说「策划」「写
 
 ## 车道
 
-是否启用、落不落盘见当前车道卡。跨会话升 Standard。Standard 复制 [plan-lite.md](../templates/plan-lite.md)。Full 用 [execution-doc-template.md](../references/execution-doc-template.md)。
+是否启用、落不落盘见当前车道卡。跨会话不自动升道；需落盘时先建议，用户确认或点名 Standard 后才用 [plan-lite.md](../templates/plan-lite.md)。Full 用 [execution-doc-template.md](../references/execution-doc-template.md)。
 
 ## 模型路由 + 子窗
 

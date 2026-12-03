@@ -1,3 +1,13 @@
 # runtime hook evidence / temp artifacts — never publish
 .ai-gates/hooks-log/
 .ai-gates/tmp/
+
+# local tool portals / machine-local config — never publish
+.claude/
+.codex/
+.cursor/
+.trae/
+.mcp.json
+
+# local release archives — never publish
+.ai-gates/releases/

@@ -240,7 +240,16 @@ Write-Case 'F2 non-code patch -> empty' ($out -notmatch 'additionalContext') $ou
 $ld = Join-Path $tmpRoot 'G'
 New-Item -ItemType Directory -Path $ld -Force | Out-Null
 $null = Invoke-Hook -Script 'check-hooks-drift.ps1' -Payload '{}' -LogDir $ld
-Write-Case 'G1 wiring ok -> no drift context' (-not (Test-Path -LiteralPath (Join-Path $ld 'codex-hooks-drift.json'))) 'drift file created'
+# AGENTS.md is a project file and is not shipped in the pack: the hook reports its absence as a soft drift.
+# Without a project AGENTS.md, the wiring is fine when that notice is the only issue.
+$g1Drift = Join-Path $ld 'codex-hooks-drift.json'
+$g1Repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$g1Ok = -not (Test-Path -LiteralPath $g1Drift)
+if (-not $g1Ok -and -not (Test-Path -LiteralPath (Join-Path $g1Repo 'AGENTS.md'))) {
+    $g1Issues = @((Get-Content -LiteralPath $g1Drift -Raw -Encoding UTF8 | ConvertFrom-Json).issues)
+    $g1Ok = (@($g1Issues | Where-Object { $_ -notmatch '^AGENTS\.md missing' }).Count -eq 0)
+}
+Write-Case 'G1 wiring ok -> no drift context' $g1Ok 'drift file created'
 
 # ---------- 汇总 ----------
 Write-Host ''

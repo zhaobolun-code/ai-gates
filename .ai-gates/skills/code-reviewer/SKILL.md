@@ -15,7 +15,7 @@ description: 审查程序员改动，找 blocker 与回归风险。用户说「�
 
 ## 车道
 
-是否启用、隔离、戳记、CodeGraph 见当前车道卡。L1.5 异模型优先见 [isolated-review.md](../references/isolated-review.md) 与 [model-routing.md](../references/model-routing.md)。Skill 或文档无图谱只记软风险，不挡收口。见 [codegraph-probe.md](../references/codegraph-probe.md)。
+车道、隔离和戳记要求由派发白名单载明，不另读车道卡；Full 的业务 C# 没有代码图也没有 CodeGraph，代码审不收口。L1.5 异模型优先见 [isolated-review.md](../references/isolated-review.md) 与 [model-routing.md](../references/model-routing.md)。Skill 或文档无图谱只记软风险，不挡收口。见 [codegraph-probe.md](../references/codegraph-probe.md)。
 
 ## 模型路由 + 子窗
 

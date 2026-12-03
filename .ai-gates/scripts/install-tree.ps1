@@ -2,6 +2,11 @@
 # 安装覆盖 skills/hooks/scripts/rules/codex 前的备份、清单与 VERSION 核验。
 # 由 install-ai-gates.ps1 点源。
 
+if (-not (Get-Command Join-AiGatesPath -ErrorAction SilentlyContinue)) {
+    $aiGatesHostRuntime = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'hooks') 'host-runtime.ps1'
+    if (Test-Path -LiteralPath $aiGatesHostRuntime) { . $aiGatesHostRuntime }
+}
+
 function Get-FileSha256Hex {
     param([string]$Path)
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
@@ -47,7 +52,11 @@ function Write-LibraryManifest {
 
 function Backup-LibraryFile {
     param([string]$SourceFile, [string]$BackupRoot, [string]$Rel)
-    $dest = Join-Path $BackupRoot ($Rel -replace '/', '\')
+    $dest = if (Get-Command Join-AiGatesPath -ErrorAction SilentlyContinue) {
+        Join-AiGatesPath $BackupRoot ($Rel -replace '\\', '/')
+    } else {
+        Join-Path $BackupRoot ($Rel -replace '/', '\')
+    }
     $dir = Split-Path -Parent $dest
     if (-not (Test-Path -LiteralPath $dir)) {
         New-Item -ItemType Directory -Path $dir -Force | Out-Null
@@ -58,10 +67,10 @@ function Backup-LibraryFile {
 function Backup-ChangedAndOrphanLibraryFiles {
     param([string]$SourceDir, [string]$DestDir, [string]$BackupRoot, [string]$RelativePrefix)
     if (-not (Test-Path -LiteralPath $DestDir)) { return }
-    $srcRoot = (Resolve-Path -LiteralPath $SourceDir).Path.TrimEnd('\')
-    $dstRoot = (Resolve-Path -LiteralPath $DestDir).Path.TrimEnd('\')
+    $srcRoot = (Resolve-Path -LiteralPath $SourceDir).Path.TrimEnd('\', '/')
+    $dstRoot = (Resolve-Path -LiteralPath $DestDir).Path.TrimEnd('\', '/')
     Get-ChildItem -LiteralPath $DestDir -Recurse -File -Force | ForEach-Object {
-        $relInside = $_.FullName.Substring($dstRoot.Length).TrimStart('\')
+        $relInside = $_.FullName.Substring($dstRoot.Length).TrimStart('\', '/')
         $srcFile = Join-Path $srcRoot $relInside
         $rel = (($RelativePrefix + '/' + ($relInside -replace '\\', '/')) -replace '\\', '/')
         if (-not (Test-Path -LiteralPath $srcFile)) {

@@ -121,7 +121,7 @@ if ($isUrl) {
 }
 elseif ($isLocalRepo) { $latestTag = Get-LatestTag -RepoDir $Source }
 
-$infoPath = Join-Path $TargetRoot ".ai-gates\install-info.json"
+$infoPath = Join-Path (Join-Path $TargetRoot '.ai-gates') 'install-info.json'
 if ($CheckUpdate) {
     # CheckUpdate 只解析 tag，不克隆源（URL 走 ls-remote，零落盘）
     if (-not $Tag) { $Tag = $latestTag }
@@ -133,7 +133,7 @@ if ($CheckUpdate) {
             $installed = $info.tag
         } catch { }
     }
-    $localVersionPath = Join-Path $TargetRoot '.ai-gates\skills\VERSION'
+    $localVersionPath = Join-Path (Join-Path (Join-Path $TargetRoot '.ai-gates') 'skills') 'VERSION'
     if (-not $installed -and (Test-Path -LiteralPath $localVersionPath)) {
         $installed = (Get-Content -LiteralPath $localVersionPath -Raw -Encoding UTF8).Trim()
     }
@@ -217,7 +217,7 @@ if ([string]::IsNullOrWhiteSpace($Tag)) {
 # 安全校验：源必须是合法 ai-gates 包（.ai-gates/ + skills/VERSION 语义化版本），否则拒绝替换
 $srcLib = Join-Path $workRepo '.ai-gates'
 if (-not (Test-Path -LiteralPath $srcLib)) { throw "source does not look like an ai-gates pack (no .ai-gates/): $workRepo" }
-$srcVersionFile = Join-Path $srcLib 'skills\VERSION'
+$srcVersionFile = Join-Path (Join-Path $srcLib 'skills') 'VERSION'
 if (-not (Test-Path -LiteralPath $srcVersionFile)) { throw "source pack missing skills/VERSION: $srcVersionFile" }
 $srcVerRaw = (Get-Content -LiteralPath $srcVersionFile -Raw -Encoding UTF8).Trim()
 if ($null -eq (Get-Semver -Version $srcVerRaw)) { throw "source pack VERSION not semver: '$srcVerRaw'" }
@@ -244,7 +244,7 @@ function Backup-ChangedOfficialFile {
 
 # 库内容目录（运行时目录 hooks-log/tmp/verify/releases 不复制，项目自留）
 $libraryDirs = @('skills', 'hooks', 'scripts', 'rules', 'codex', 'claude')
-$backupRoot = Join-Path $targetLib ("tmp\upgrade-backup-" + (Get-Date -Format 'yyyyMMddHHmmss'))
+$backupRoot = Join-Path (Join-Path $targetLib 'tmp') ("upgrade-backup-" + (Get-Date -Format 'yyyyMMddHHmmss'))
 Write-LibraryManifest -LibRoot $targetLib -Dirs $libraryDirs -OutFile (Join-Path $backupRoot 'manifest-before.txt')
 foreach ($d in $libraryDirs) {
     $src = Join-Path $srcLib $d
@@ -253,7 +253,7 @@ foreach ($d in $libraryDirs) {
     }
 }
 Write-LibraryManifest -LibRoot $targetLib -Dirs $libraryDirs -OutFile (Join-Path $backupRoot 'manifest-after.txt')
-Assert-SkillsVersionCopied -SourceVersionFile $srcVersionFile -DestVersionFile (Join-Path $targetLib 'skills\VERSION')
+Assert-SkillsVersionCopied -SourceVersionFile $srcVersionFile -DestVersionFile (Join-Path (Join-Path $targetLib 'skills') 'VERSION')
 
 foreach ($f in @('hooks.json', 'link-platform.ps1', 'link-platform.sh', 'README.md', 'USER-GUIDE.md', 'METHODOLOGY.md', 'LICENSE', 'CHANGELOG.md')) {
     $src = Join-Path $srcLib $f
@@ -270,13 +270,14 @@ if (-not $NoLink) {
         Push-Location $TargetRoot
         try {
             & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $linkScript 2>&1 | Out-String | Write-Host
+            if ($LASTEXITCODE -ne 0) { throw "link-platform failed: $LASTEXITCODE" }
         } finally {
             Pop-Location
         }
     }
 }
 
-$ensureScript = Join-Path $targetLib "scripts\ensure-project-context-sections.ps1"
+$ensureScript = Join-Path (Join-Path $targetLib 'scripts') 'ensure-project-context-sections.ps1'
 if (Test-Path -LiteralPath $ensureScript) {
     & (Get-Process -Id $PID).Path -NoProfile -ExecutionPolicy Bypass -File $ensureScript -RepoRoot $TargetRoot
     if ($LASTEXITCODE -ne 0) { throw "ensure-project-context-sections failed: $LASTEXITCODE" }

@@ -13,12 +13,18 @@
 # failClosed 须为 false；任何异常 fail-open 输出 {} 退出 0（MAINTAINER 已知限制 #3）。
 
 param(
-    [string]$EditorLogPath = "$env:LOCALAPPDATA\Unity\Editor\Editor.log"
+    [string]$EditorLogPath = ''
 )
 
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 . (Join-Path $PSScriptRoot 'cursor-hooks-common.ps1')
+if (-not (Get-Command Get-AiGatesUnityEditorLogPath -ErrorAction SilentlyContinue)) {
+    . (Join-Path $PSScriptRoot 'host-runtime.ps1')
+}
+if ([string]::IsNullOrWhiteSpace($EditorLogPath)) {
+    $EditorLogPath = [string](Get-AiGatesUnityEditorLogPath)
+}
 
 # 新鲜度窗口：复用 verify-runtime-evidence 的新鲜度思路（日志最后写入距今 ≤ 该分钟数
 # 才视为"最近写入"，避免把几天前的旧编译错误误报成当前写入导致的问题）。
@@ -68,7 +74,7 @@ if (-not $filePath -or $filePath -notmatch '\.(cs|lua)$') {
 }
 
 # 日志缺失 → 静默 allow（不阻塞写操作）
-if (-not (Test-Path -LiteralPath $EditorLogPath)) {
+if ([string]::IsNullOrWhiteSpace($EditorLogPath) -or -not (Test-Path -LiteralPath $EditorLogPath)) {
     Emit-Empty
     return
 }

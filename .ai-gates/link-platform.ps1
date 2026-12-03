@@ -27,7 +27,10 @@ param(
     # 真迁移模式：.codex 等旧真实目录存在时允许自动迁移（默认开）
     [switch]$NoMigrate,
     [switch]$AcceptCodexMigration,
-    [string]$RepoRoot = ''
+    [string]$RepoRoot = '',
+    # auto: Windows keeps central powershell links; macOS/Linux generate project-side pwsh commands.
+    [ValidateSet('auto', 'windows', 'unix')]
+    [string]$PlatformHookCommands = 'auto'
 )
 $ErrorActionPreference = 'Stop'
 $portalConflicts = New-Object System.Collections.Generic.List[string]
@@ -37,10 +40,17 @@ if ([string]::IsNullOrWhiteSpace($RepoRoot)) {
     $repoRoot = [IO.Path]::GetFullPath($RepoRoot)
 }
 $central = Join-Path $repoRoot '.ai-gates'
-if (-not (Test-Path (Join-Path $central 'skills\CORE.md'))) {
-    throw "central library not found: $central\skills\CORE.md"
+if (-not (Get-Command Join-AiGatesPath -ErrorAction SilentlyContinue)) {
+    . (Join-Path $PSScriptRoot (Join-Path 'hooks' 'host-runtime.ps1'))
 }
-$isWindows = ($env:OS -eq 'Windows_NT')
+if (-not (Test-Path (Join-AiGatesPath $central 'skills' 'CORE.md'))) {
+    throw "central library not found: $(Join-AiGatesPath $central 'skills' 'CORE.md')"
+}
+$onWindows = Test-AiGatesWindowsHost
+$useUnixHooks = $false
+if ($PlatformHookCommands -eq 'unix') { $useUnixHooks = $true }
+elseif ($PlatformHookCommands -eq 'windows') { $useUnixHooks = $false }
+else { $useUnixHooks = -not $onWindows }
 
 function Convert-ToComparablePath {
     param([string]$Path)
@@ -55,10 +65,10 @@ function Test-SamePortalTarget {
     $a = Convert-ToComparablePath $Actual
     $b = Convert-ToComparablePath $Expected
     if ([string]::IsNullOrWhiteSpace($a) -or [string]::IsNullOrWhiteSpace($b)) { return $false }
-    if ($isWindows) {
+    if ($onWindows) {
         return [string]::Equals($a, $b, [StringComparison]::OrdinalIgnoreCase)
     }
-    return $a -eq $b
+    return $a -ceq $b
 }
 
 function Get-ExistingLinkTarget {
@@ -153,7 +163,7 @@ function New-DirPortal {
         return
     }
     New-Item -ItemType Directory -Path (Split-Path $Link -Parent) -Force | Out-Null
-    if ($isWindows) {
+    if ($onWindows) {
         New-Item -ItemType Junction -Path $Link -Target $Target | Out-Null
     } else {
         New-Item -ItemType SymbolicLink -Path $Link -Target $Target | Out-Null
@@ -200,10 +210,21 @@ function New-CodexPortal {
         $it = Get-Item -LiteralPath $link -Force
         if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) {
             if (Test-ExistingPortalMatch -Item $it -ExpectedTarget $target) {
-                Write-Host "OK (linked): .codex -> $(Get-ExistingLinkTarget $it)" -ForegroundColor Green
+                if ($useUnixHooks) {
+                    Remove-AiGatesFileName -Path $link
+                    Install-UnixCodexLayout
+                    return
+                } else {
+                    Write-Host "OK (linked): .codex -> $(Get-ExistingLinkTarget $it)" -ForegroundColor Green
+                    return
+                }
             } else {
                 Write-StalePortal -Label '.codex' -Link $link -Actual (Get-ExistingLinkTarget $it) -Expected (Convert-ToComparablePath $target)
+                return
             }
+        }
+        if ($useUnixHooks) {
+            Install-UnixCodexLayout
             return
         }
         if ($NoMigrate) {
@@ -213,7 +234,7 @@ function New-CodexPortal {
             New-Item -ItemType Directory -Path $target -Force | Out-Null
         }
         $stamp = Get-Date -Format 'yyyyMMddHHmmss'
-        $backupRoot = Join-Path $central ("tmp\codex-migrate-backup-" + $stamp)
+        $backupRoot = Join-AiGatesPath $central 'tmp' ("codex-migrate-backup-" + $stamp)
         $contentDiff = $false
         foreach ($f in @('hooks.json', 'config.toml')) {
             $src = Join-Path $link $f
@@ -246,12 +267,44 @@ function New-CodexPortal {
             return
         }
     }
-    if ($isWindows) {
+    if ($useUnixHooks) {
+        Install-UnixCodexLayout
+        return
+    }
+    if ($onWindows) {
         New-Item -ItemType Junction -Path $link -Target $target | Out-Null
     } else {
         New-Item -ItemType SymbolicLink -Path $link -Target $target | Out-Null
     }
     Write-Host "linked: .codex -> $target" -ForegroundColor Green
+}
+
+function Publish-GeneratedHookFile {
+    param([string]$Canonical, [string]$Destination, [string]$Label)
+    $sync = Sync-AiGatesGeneratedHookFile -CanonicalPath $Canonical -DestinationPath $Destination
+    if ($sync.Status -eq 'conflict') {
+        $portalConflicts.Add("$Label ($($sync.Detail))") | Out-Null
+        Write-Host "CONFLICT: $($sync.Detail)" -ForegroundColor Yellow
+        return
+    }
+    Write-Host "$($sync.Status): $Label" -ForegroundColor Green
+}
+
+function Install-UnixCodexLayout {
+    $link = Join-AiGatesPath $repoRoot '.codex'
+    $target = Join-AiGatesPath $central 'codex'
+    if (Test-Path -LiteralPath $link) {
+        $it = Get-Item -LiteralPath $link -Force
+        if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            $portalConflicts.Add('.codex (still a link; refusing to generate inside the central directory)') | Out-Null
+            Write-Host "CONFLICT: .codex is still a link. Not writing hook commands through it." -ForegroundColor Yellow
+            return
+        }
+    } else {
+        New-Item -ItemType Directory -Path $link -Force | Out-Null
+    }
+    New-FilePortal -Link (Join-AiGatesPath $link 'config.toml') -Target (Join-AiGatesPath $target 'config.toml') -Label '.codex/config.toml'
+    Publish-GeneratedHookFile -Canonical (Join-AiGatesPath $target 'hooks.json') -Destination (Join-AiGatesPath $link 'hooks.json') -Label '.codex/hooks.json'
 }
 function New-ClaudePortal {
     # Claude Code 侧传送门（2026-08-10；mcp.json 2026-08-11）：
@@ -263,14 +316,18 @@ function New-ClaudePortal {
     # 注意：.claude 目录本身**不做** junction——.claude/settings.local.json 是机器本地
     # 权限文件（gitignore），必须留在真实目录里；只建子级传送门。
     $centralClaude = Join-Path $central 'claude'
-    New-FilePortal -Link (Join-Path $repoRoot '.claude\settings.json') -Target (Join-Path $centralClaude 'settings.json') -Label '.claude/settings.json'
-    New-FilePortal -Link (Join-Path $repoRoot '.mcp.json') -Target (Join-Path $centralClaude 'mcp.json') -Label '.mcp.json'
-    New-DirPortal -Link (Join-Path $repoRoot '.claude\agents') -Target (Join-Path $centralClaude 'agents') -Label '.claude/agents'
-    New-DirPortal -Link (Join-Path $repoRoot '.claude\skills') -Target (Join-Path $central 'skills') -Label '.claude/skills'
+    if ($useUnixHooks) {
+        Publish-GeneratedHookFile -Canonical (Join-AiGatesPath $centralClaude 'settings.json') -Destination (Join-AiGatesPath $repoRoot '.claude' 'settings.json') -Label '.claude/settings.json'
+    } else {
+        New-FilePortal -Link (Join-AiGatesPath $repoRoot '.claude' 'settings.json') -Target (Join-AiGatesPath $centralClaude 'settings.json') -Label '.claude/settings.json'
+    }
+    New-FilePortal -Link (Join-Path $repoRoot '.mcp.json') -Target (Join-AiGatesPath $centralClaude 'mcp.json') -Label '.mcp.json'
+    New-DirPortal -Link (Join-AiGatesPath $repoRoot '.claude' 'agents') -Target (Join-AiGatesPath $centralClaude 'agents') -Label '.claude/agents'
+    New-DirPortal -Link (Join-AiGatesPath $repoRoot '.claude' 'skills') -Target (Join-Path $central 'skills') -Label '.claude/skills'
 }
 
 function New-TraePortal {
-    $link = Join-Path $repoRoot '.trae\skills'
+    $link = Join-AiGatesPath $repoRoot '.trae' 'skills'
     $target = Join-Path $central 'skills'
     if (Test-Path -LiteralPath $link) {
         $it = Get-Item -LiteralPath $link -Force
@@ -286,7 +343,7 @@ function New-TraePortal {
         }
     } else {
         New-Item -ItemType Directory -Path (Split-Path $link -Parent) -Force | Out-Null
-        if ($isWindows) {
+        if ($onWindows) {
             New-Item -ItemType Junction -Path $link -Target $target | Out-Null
         } else {
             New-Item -ItemType SymbolicLink -Path $link -Target $target | Out-Null
@@ -294,7 +351,7 @@ function New-TraePortal {
         Write-Host "linked: .trae/skills -> $target" -ForegroundColor Green
     }
     # 2026-08-05：Trae 侧规则目录传送门（.trae/rules -> .ai-gates/rules），与 Cursor 侧对齐。
-    $linkRules = Join-Path $repoRoot '.trae\rules'
+    $linkRules = Join-AiGatesPath $repoRoot '.trae' 'rules'
     $targetRules = Join-Path $central 'rules'
     if (Test-Path -LiteralPath $linkRules) {
         $it = Get-Item -LiteralPath $linkRules -Force
@@ -310,7 +367,7 @@ function New-TraePortal {
         }
     } else {
         New-Item -ItemType Directory -Path (Split-Path $linkRules -Parent) -Force | Out-Null
-        if ($isWindows) {
+        if ($onWindows) {
             New-Item -ItemType Junction -Path $linkRules -Target $targetRules | Out-Null
         } else {
             New-Item -ItemType SymbolicLink -Path $linkRules -Target $targetRules | Out-Null
@@ -323,22 +380,22 @@ function Migrate-ProjectState {
     # 老用户升级（2026-08-05）：.cursor 根的项目状态/中间文件 → .ai-gates 对应位置。
     # 目标已存在则跳过（不覆盖）；拷贝成功后删除旧源（等同移动，避免双份漂移）。
     $mappings = @(
-        @{ Name = 'regression-index.yaml';    From = '.cursor\regression-index.yaml';    To = 'regression-index.yaml' },
-        @{ Name = 'lessons-learned.md';       From = '.cursor\lessons-learned.md';       To = 'lessons-learned.md' },
-        @{ Name = 'lessons-outline.md';       From = '.cursor\lessons-outline.md';       To = 'lessons-outline.md' },
-        @{ Name = 'pipeline-outcome.log';     From = '.cursor\pipeline-outcome.log';     To = 'pipeline-outcome.log' },
-        @{ Name = 'pipeline-snapshot.log';    From = '.cursor\pipeline-snapshot.log';    To = 'pipeline-snapshot.log' },
-        @{ Name = 'pipeline-recovery-log.md'; From = '.cursor\pipeline-recovery-log.md'; To = 'pipeline-recovery-log.md' },
-        @{ Name = 'hooks-log';                From = '.cursor\hooks-log';                To = 'hooks-log' },
-        @{ Name = 'tmp';                      From = '.cursor\tmp';                      To = 'tmp' },
-        @{ Name = 'verify';                   From = '.cursor\verify';                   To = 'verify' }
+        @{ Name = 'regression-index.yaml' },
+        @{ Name = 'lessons-learned.md' },
+        @{ Name = 'lessons-outline.md' },
+        @{ Name = 'pipeline-outcome.log' },
+        @{ Name = 'pipeline-snapshot.log' },
+        @{ Name = 'pipeline-recovery-log.md' },
+        @{ Name = 'hooks-log' },
+        @{ Name = 'tmp' },
+        @{ Name = 'verify' }
     )
     foreach ($m in $mappings) {
-        $src = Join-Path $repoRoot $m.From
-        $dst = Join-Path $central $m.To
+        $src = Join-AiGatesPath $repoRoot '.cursor' $m.Name
+        $dst = Join-Path $central $m.Name
         if (-not (Test-Path -LiteralPath $src)) { continue }
         if (Test-Path -LiteralPath $dst) {
-            Write-Host "MIGRATE skip (target exists): .ai-gates/$($m.To)" -ForegroundColor DarkGray
+            Write-Host "MIGRATE skip (target exists): .ai-gates/$($m.Name)" -ForegroundColor DarkGray
             continue
         }
         try {
@@ -348,7 +405,7 @@ function Migrate-ProjectState {
                 Copy-Item -LiteralPath $src -Destination $dst -Force
             }
             Remove-Item -LiteralPath $src -Recurse -Force
-            Write-Host "MIGRATED: .cursor/$($m.Name) -> .ai-gates/$($m.To)" -ForegroundColor Green
+            Write-Host "MIGRATED: .cursor/$($m.Name) -> .ai-gates/$($m.Name)" -ForegroundColor Green
         } catch {
             Write-Host "MIGRATE WARN: $($m.Name) copy failed: $($_.Exception.Message)" -ForegroundColor Yellow
         }
@@ -358,9 +415,13 @@ function Migrate-ProjectState {
 Write-Host "=== link-platform: central = $central ===" -ForegroundColor Cyan
 Migrate-ProjectState
 foreach ($d in @('skills', 'hooks', 'scripts', 'rules')) {
-    New-DirPortal -Link (Join-Path $repoRoot ".cursor\$d") -Target (Join-Path $central $d) -Label ".cursor/$d"
+    New-DirPortal -Link (Join-AiGatesPath $repoRoot '.cursor' $d) -Target (Join-Path $central $d) -Label ".cursor/$d"
 }
-New-FilePortal -Link (Join-Path $repoRoot '.cursor\hooks.json') -Target (Join-Path $central 'hooks.json') -Label '.cursor/hooks.json'
+if ($useUnixHooks) {
+    Publish-GeneratedHookFile -Canonical (Join-AiGatesPath $central 'hooks.json') -Destination (Join-AiGatesPath $repoRoot '.cursor' 'hooks.json') -Label '.cursor/hooks.json'
+} else {
+    New-FilePortal -Link (Join-AiGatesPath $repoRoot '.cursor' 'hooks.json') -Target (Join-AiGatesPath $central 'hooks.json') -Label '.cursor/hooks.json'
+}
 New-CodexPortal
 New-ClaudePortal
 New-TraePortal

@@ -2,8 +2,8 @@
 
 常驻只读 [resident.md](./resident.md)。判定之后只读当前车道那一张卡，不把车道卡一起装进来。
 
-> **默认入口**。日常勿通读 CORE 全文；争议 / recovery / `按 CORE 重来` 再查 [CORE.md](../CORE.md)。  
-> 第二跳：按 [reference-routing.md](./reference-routing.md) 点名 ≤2 份 reference（禁整目录灌入）。给人看的话另读 [human-voice.md](./human-voice.md)，不占这两份名额。
+> **默认入口**。停在 Express：只读 resident.md 和 `lane-express.md`，不读本页其余引用、human-voice、project-context、岗位卡。日常勿通读 CORE 全文；争议 / recovery / `按 CORE 重来` 再查 [CORE.md](../CORE.md)。  
+> 离开 Express 之后的第二跳：按 [reference-routing.md](./reference-routing.md) 点名 ≤2 份 reference（禁整目录灌入）。给人看的话另读 [human-voice.md](./human-voice.md)，不占这两份名额。Express 不读这份额外文件。
 
 ## 对人说话（每轮 · 团队用户）
 
@@ -14,18 +14,18 @@
 3. 每轮一句：现在到哪 / 刚做成什么 / 还剩什么。
 4. 用人话。黑话默认不说；可留口令与典故词，典故词不展开压缩包。
 5. 同一症状连败三轮仍坏 → 先点名哪条假设错了，再给选项。触发才加载 [diagnosis-gates.md](./diagnosis-gates.md) §0.2.3。
-6. 口气按 [human-voice.md](./human-voice.md)。命令、路径、表头、周报骨架不改。
+6. 离开 Express 之后，口气按 [human-voice.md](./human-voice.md)。Express 不另开这一份。命令、路径、表头、周报骨架不改。
 
 细则 → [user-visible-states.md](./user-visible-states.md) §对人说话。书写习惯 → [human-voice.md](./human-voice.md)。
 
 ## 压缩之后
 
-对话若已被收成摘要，或钩子写了「摘要不是约定」：下一步先读本页、`.cursor/project-context.md` 的「先读哪一节」、当前任务夹的 `未完成.md`（没有任务夹则只读「先读哪一节」）。读完之前不要改代码。摘要里的「继续修」不是过关标准，也不能把「此路不通」当成已经作废。这不是换窗交接。
+对话若已被收成摘要，或钩子写了「摘要不是约定」：离开 Express 之后，下一步先读本页、`.cursor/project-context.md` 的「先读哪一节」、当前任务夹的 `未完成.md`（没有任务夹则只读「先读哪一节」）。停在 Express 时不因本段去读项目说明。读完之前不要改代码。摘要里的「继续修」不是过关标准，也不能把「此路不通」当成已经作废，也不因此改车道。这不是换窗交接。
 
 ## 默认必读
 
 1. **[resident.md](./resident.md)**
-2. **当前这一张车道卡**（`skills/references/` 下的 `lane-express.md` / `lane-auto.md` / `lane-direct.md` / `lane-standard.md` / `lane-full.md`）
+2. **当前这一张车道卡**（`skills/references/` 下的 `lane-express.md` / `lane-direct.md` / `lane-standard.md` / `lane-full.md`）。`lane-auto.md` 只在本条消息点名「Auto车道」，或人正在回答这个环，或这环没跑完时读，不写入 `lane`。助手自己写上这句不算
 3. 标准道和完整道用到才打开那一份：**[read-evidence](../read-evidence/SKILL.md)**、**[run-evidence](../run-evidence/SKILL.md)**、**[log-evidence](../log-evidence/SKILL.md)**。Express、问句、直通由主窗自己读、自己搜、自己跑、自己改。直通不派程序员，不另派这三份。隔离审核子窗只读派发白名单，不读这三份。
 
 派子窗前读 `.cursor/project-context.md` 的「先读哪一节」，再读表里点名的节。不把整份项目说明装进每轮。派发只写岗位、轮次、派发文件路径。不贴哈希算法、预期哈希、blocker 原文、岗位卡。子窗交回只留三行。实现子窗自己读岗位卡。隔离审核子窗只读派发白名单。
@@ -34,7 +34,7 @@
 
 - 当前任务夹这一份 `未完成.md` 主窗可以直接读。标准道和完整道里，`物理口径.md`、点名 `Mandatory-Step*.md`、模块 README、真实源码和 diff 派查正文。Express 主窗自己读。其它窗的未完成不读、不贴
 - 方案点名的 lessons / 错题大纲行
-- Express：`express-slice` / `express-self-check`
+- Express 的切片和一行自检写在 `lane-express.md` 里，不另读 `express-slice` / `express-self-check`
 - 点名「模式沉淀」→ 加载 [pattern-harvest.md](./pattern-harvest.md)
 - 点名「电路子窗」→ 加载 [circuit-windows.md](./circuit-windows.md)
 - 点名「外仓对照」→ 加载 [external-compare.md](./external-compare.md)

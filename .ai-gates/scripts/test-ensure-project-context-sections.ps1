@@ -1,10 +1,11 @@
 ﻿# test-ensure-project-context-sections.ps1
 $ErrorActionPreference = "Stop"
 $script = Join-Path $PSScriptRoot "ensure-project-context-sections.ps1"
-$template = Join-Path $PSScriptRoot "..\skills\project-context.template.md"
+$template = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'skills') 'project-context.template.md'
+$hostExe = (Get-Process -Id $PID).Path
 $root = Join-Path ([System.IO.Path]::GetTempPath()) ("ensure-pc-" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path (Join-Path $root ".cursor") | Out-Null
-$ctx = Join-Path $root ".cursor\project-context.md"
+$ctx = Join-Path (Join-Path $root '.cursor') 'project-context.md'
 $failed = 0
 
 function Assert-Case([string]$Name, [bool]$Ok, [string]$Detail) {
@@ -26,13 +27,13 @@ $old = @"
 | 程序员 | ``keep-this`` |
 "@
 [System.IO.File]::WriteAllText($ctx, $old.Replace("`n", "`r`n"), (New-Object System.Text.UTF8Encoding $true))
-& powershell -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $root -ContextPath $ctx -TemplatePath $template
+& $hostExe -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $root -ContextPath $ctx -TemplatePath $template
 $text = [System.IO.File]::ReadAllText($ctx)
 Assert-Case "old file gains three sections" ($text.Contains("## 常用命令") -and $text.Contains("## 仓库分仓") -and $text.Contains("## 客户端事实")) $text
 Assert-Case "old file gains index" ($text.Contains("## 先读哪一节") -and $text.Contains("| 常用命令 |")) ""
 Assert-Case "model row kept" ($text.Contains("keep-this")) ""
 $once = $text
-& powershell -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $root -ContextPath $ctx -TemplatePath $template
+& $hostExe -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $root -ContextPath $ctx -TemplatePath $template
 $twice = [System.IO.File]::ReadAllText($ctx)
 Assert-Case "second run does not duplicate" ($once -eq $twice) ""
 
@@ -55,7 +56,7 @@ $partial = @"
 保持。
 "@
 [System.IO.File]::WriteAllText($ctx, $partial, (New-Object System.Text.UTF8Encoding $false))
-& powershell -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $root -ContextPath $ctx -TemplatePath $template
+& $hostExe -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $root -ContextPath $ctx -TemplatePath $template
 $text = [System.IO.File]::ReadAllText($ctx)
 Assert-Case "keeps filled command section" ($text.Contains("已有命令，不要换成模板。") -and ([regex]::Matches($text, "## 常用命令")).Count -eq 1) ""
 Assert-Case "adds missing sections only" ($text.Contains("## 仓库分仓") -and $text.Contains("## 客户端事实")) ""
@@ -86,7 +87,7 @@ $named = @"
 "@
 [System.IO.File]::WriteAllText($ctx, $named, (New-Object System.Text.UTF8Encoding $false))
 $before = [System.IO.File]::ReadAllText($ctx)
-& powershell -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $root -ContextPath $ctx -TemplatePath $template
+& $hostExe -NoProfile -ExecutionPolicy Bypass -File $script -RepoRoot $root -ContextPath $ctx -TemplatePath $template
 $after = [System.IO.File]::ReadAllText($ctx)
 Assert-Case "claude section counts as client facts" ($before -eq $after -and -not $after.Contains("## 客户端事实")) ""
 

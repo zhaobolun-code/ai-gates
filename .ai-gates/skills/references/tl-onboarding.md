@@ -1,12 +1,20 @@
 # TL 项目接入完整步骤
 
-> 精简版入口见 [USER-GUIDE.md §第一次接入](../../USER-GUIDE.md)（三步起步）。本文件是**完整命令 + 细则**，供 TL 首次接入项目或排查冷启动问题时查阅。
+> 精简版入口见 [USER-GUIDE.md](../../USER-GUIDE.md) 的「安装和初始化是两步」和「第一次填项目说明」。本文件是**完整命令 + 细则**，供 TL 首次接入项目或排查冷启动问题时查阅。
+>
+> 顺序：包在 `.ai-gates/` → 建传送门 → 「检查健康」只跑 `install-ai-gates.ps1 -CheckUpdate` 和不加 `-Apply` 的 `pm-init.ps1` → 你说「初始化」才问模型。手动解压本身不建传送门。下面的 `-Apply` 属于初始化，不属于检查健康。
+>
+> Windows 传送门：`powershell -ExecutionPolicy Bypass -File .ai-gates/link-platform.ps1`。中央库钩子命令仍是 `powershell`。
+>
+> macOS / Linux：先安装 PowerShell 7。有 pwsh 时运行 `pwsh -NoProfile -File .ai-gates/link-platform.ps1`。还没有 pwsh 时运行 `bash .ai-gates/link-platform.sh`。项目侧命令改由 `hooks/invoke-pwsh.sh` 启动，不改中央库。pwsh 不在，或命令仍是 `powershell`，检查健康都是 `not-wired`。`unix_pwsh` 只说明解释器找得到，不说明 Cursor / Claude / Codex 已经执行过钩子。Linux 的 Unity `Editor.log` 没有既定默认路径。Mac 默认是 `~/Library/Logs/Unity/Editor.log`，显式 `-EditorLogPath` 和 `AI_GATES_UNITY_EDITOR_LOG` 优先。Cursor 市场插件的 `plugin-hooks.json` 仍是 `powershell`，Mac 实机没有跑过这条插件命令。
 
 ## TL 必做（首次改代码前）
 
 **推荐**：在 Agent 说 `初始化`（半自动；见 [pm-init.md](./pm-init.md)）。前面不必加「项目经理」。
 
 或手动：
+
+下面的 `.ps1` 示例在 Windows 用 `powershell`，macOS / Linux 安装 PowerShell 7 后用 `pwsh`，其余参数相同。解释器尚未安装时，`link-platform.sh` 只能先准备传送门，机器钩子仍未接通。
 
 1. 初始化项目配置：
 
@@ -26,9 +34,9 @@ powershell -ExecutionPolicy Bypass -File .cursor/scripts/sync-regression-index.p
 
 ## 推荐：安装 CodeGraph
 
-降低 Agent 漂移、辅助代码审核影响面探测。**Standard 强烈推荐；Full 车道无可用图谱 = CR hard blocker。**
+降低 Agent 漂移、辅助代码审核影响面探测。**Standard 强烈推荐；Full 的业务 C# 没有代码图也没有 CodeGraph 时，代码审不收口。Skill/Doc 无图谱只记软风险。**
 
-在 `PM 初始化` 流程中征得同意后可用：
+在 `初始化` 流程中征得同意后可用：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .cursor/scripts/pm-init.ps1 -Apply -InstallCodeGraph

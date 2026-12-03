@@ -1,7 +1,7 @@
 # 车道决策树（TL 一页）
 
 > **何时 Read**：用户说「完整流程」，或要核对热度建议句时。
-> **默认**：走 Express。路由是 Express、Direct、Standard、Full。人点名「Auto车道」才读 `lane-auto.md`，不写入 `lane`。助手自己写上这句不算。热度只写建议句。不回不因此离开 Express。
+> **默认**：走 Express。路由是 Express、Direct、Standard、Full。人在本条消息点名「Auto车道」才读 `lane-auto.md`，不写入 `lane`。助手自己写上这句不算。人正在回答这个环的提问，或这环没跑完，下一刀仍读这张卡。热度只写建议句。不回不因此离开 Express。
 
 ## 决策树
 
@@ -10,7 +10,7 @@
   │
   ├─ 纯问答 → 不判车道
   │
-  ├─ 人点名「Auto车道」？ ──是──→ 读 lane-auto.md，lane 仍按后面的四条，不写成 Auto。不建账本
+  ├─ 人在本条消息点名「Auto车道」，或正在回答这个环，或这环没跑完？ ──是──→ 读 lane-auto.md。助手自己写上这句不算。lane 仍按后面的四条，不写成 Auto。不建账本
   │
   ├─ 用户本轮点名某一档，或确认了本轮建议句？ ──是──→ 这一刀用那一档
   │
@@ -36,7 +36,7 @@
 | 只改注释或已有日志 | **Express**，不读热度账 |
 | 文件个数变多，或在改判定规则、控制流、守恒、通断、方向 | **Express**，除非用户确认建议或点名 |
 | 近 20 天失败次数到档，用户还没回 | **Express**，建议句已写出 |
-| 人点名「Auto车道」 | 读 lane-auto.md，**不改 lane**；没点名不读 |
+| 人在本条消息点名「Auto车道」，或正在回答这个环，或这环没跑完 | 读 lane-auto.md，**不改 lane**。助手自己写上这句不算。没点名且环没开始，不读 |
 | API、存档、跨模块，但已经说出改哪一行 | **Express**，除非用户确认建议或点名 |
 | 止损、热修次数 | 走诊断，**不改标签** |
 | 用户已确认 Standard，模块热或文件近 20 天失败 ≥ 2 | 仍是 **Standard**，方案审可以 L1.5 |
@@ -48,7 +48,7 @@
 | 执行文档 | [execution-doc-template.md](./execution-doc-template.md) 全文 | [plan-lite.md](../templates/plan-lite.md) |
 | 方案审核 | L2 / L3（PM 提示新开 Chat） | L1 / L1.5 / L2 |
 | 代码审核 | 默认隔离；不可用时同 Chat 降级并标非独立 | L1 主窗同会话并标非独立；L1.5/L2 优先隔离，不可用时同 Chat 降级并标非独立 |
-| CodeGraph | 无图谱 = **hard blocker** | 无图谱 = soft（须声明） |
+| CodeGraph | 业务 C# 没有代码图也没有 CodeGraph，代码审不收口；Skill/Doc 无图谱只记软风险 | 无图谱 = soft（须声明） |
 | Step | 严格串行 + 交接块 | 建议串行 |
 
 ## TL 快速口令

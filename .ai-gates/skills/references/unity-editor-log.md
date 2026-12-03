@@ -25,7 +25,10 @@ powershell -ExecutionPolicy Bypass -File .cursor/scripts/verify-runtime-evidence
 
 ## 典型路径
 
-- Windows：`$env:LOCALAPPDATA\Unity\Editor\Editor.log`
+- Windows：`$env:LOCALAPPDATA\Unity\Editor\Editor.log`。这是默认，没有改。
+- macOS：`~/Library/Logs/Unity/Editor.log`
+- Linux：本包没有既定默认路径，不猜测。读不到就按缺失处理。
+- 显式 `-EditorLogPath` 优先于环境变量 `AI_GATES_UNITY_EDITOR_LOG`，再才是上面的平台默认。
 - 备选：项目内 `Logs/AssetImportWorker*.log`（视版本）
 - 读不到 / 不存在 → **跳过，不阻塞**；再请用户补测或贴**短摘录**（≤40 行）
 

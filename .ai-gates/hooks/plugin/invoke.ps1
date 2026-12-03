@@ -4,7 +4,9 @@
 # sessionStart 种库不走本入口，见 scripts/ensure-plugin-seed.ps1。
 #
 # Usage (plugin-hooks.json):
-#   powershell -NoProfile -ExecutionPolicy Bypass -File "${CURSOR_PLUGIN_ROOT}/.ai-gates/hooks/plugin/invoke.ps1" -Target pre-write-gate
+#   pwsh -NoProfile -ExecutionPolicy Bypass -File "${CURSOR_PLUGIN_ROOT}/.ai-gates/hooks/plugin/invoke.ps1" -Target pre-write-gate
+# Marketplace plugin hooks use PowerShell 7 on every platform. Windows project hooks
+# continue to use Windows PowerShell 5.1 from the canonical project configuration.
 
 param(
     [Parameter(Mandatory = $true)]

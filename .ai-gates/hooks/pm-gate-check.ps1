@@ -6,7 +6,6 @@
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 . (Join-Path $PSScriptRoot 'cursor-hooks-common.ps1')
 . (Join-Path $PSScriptRoot 'gate-decision.ps1')
-. (Join-Path $PSScriptRoot 'instability-ledger.ps1')
 
 $repoRoot = Get-AiGatesProjectRoot
 $logDir = Join-Path $repoRoot ".ai-gates\hooks-log"
@@ -120,15 +119,5 @@ if (-not $parseFailed -and $verdict.Allow -and $json -and $paths.Count -gt 0) {
 if ($shapeMessage) {
     Emit-ShapeDeny -ConversationId $sessionId -Message $shapeMessage
     return
-}
-if ($verdict.Allow) {
-    $stopMessage = $null
-    try {
-        $stopMessage = Get-InstabilityStopWriteMessage -LedgerDir $logDir -SessionId $sessionId -Paths $paths
-    } catch { $stopMessage = $null }
-    if ($stopMessage) {
-        Emit-Deny -ConversationId $sessionId -Detail 'instability_iteration' -UserMessage $stopMessage
-        return
-    }
 }
 Emit-CursorVerdict -Verdict $verdict -ConversationId $sessionId

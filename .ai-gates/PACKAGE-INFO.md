@@ -1,13 +1,13 @@
 ﻿# AI 开发流水线 Skill - 打包信息
 
-- 版本：以 skills/VERSION 为准
-- 打包日期：打包装时由 package-release.ps1 写入当天日期。最近已发布的包是 releases/ai_dev_v6.0.1.7z，日期 2026-11-27。
+- 版本：v6.0.2
+- 打包日期：2026-12-03
 - 来源：本包由 .ai-gates/package-release.ps1 从中央技能库生成，仅含随 Skill 分发的通用文件。
 
 ## 本包不含（按设计，维护者专属）
 
 - MAINTAINER.md：版本升级策略、RC 转正条件、发布检查清单，含源仓库专属的审计记录，不通用
-- 项目词条本仓验证：`.ai-gates/design-patterns.project.md` 不进包；进包的 skills/references/design-patterns.md 为空表手续
+- 项目词条本仓验证：.ai-gates/design-patterns.project.md 不进包；进包的 skills/references/design-patterns.md 为空表手续
 - 错题本 / 口诀本：.ai-gates/lessons-*.md、.cursor/project-context.md 本就不拷
 
 ## 本包含变更历史

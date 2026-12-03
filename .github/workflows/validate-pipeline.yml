@@ -1,0 +1,86 @@
+# ai-gates pack CI: run validate-pipeline.ps1 -Strict on the public repo.
+# This is not Chemical's pipeline-hygiene-gate or PressureManager game CI.
+# Keep this file at the GitHub repo root when publishing; do not delete or overwrite .github/.
+name: validate-pipeline
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: validate-pipeline-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: validate-pipeline-windows
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create IDE portals
+        shell: pwsh
+        run: |
+          $link = Join-Path $env:GITHUB_WORKSPACE ".ai-gates/link-platform.ps1"
+          if (-not (Test-Path -LiteralPath $link)) {
+            Write-Error "missing link-platform.ps1: $link"
+            exit 2
+          }
+          $p = Start-Process -FilePath "powershell" -ArgumentList @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $link) -Wait -PassThru -NoNewWindow
+          $code = $p.ExitCode
+          if ($null -eq $code) { $code = 1 }
+          if ($code -ne 0) {
+            Write-Error "link-platform.ps1 failed; gate cannot run (exit $code)"
+            exit 2
+          }
+
+      - name: Validate pipeline Strict (Windows PowerShell 5.1)
+        shell: pwsh
+        run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE ".ai-gates/scripts/validate-pipeline.ps1"
+          if (-not (Test-Path -LiteralPath $script)) {
+            Write-Error "missing validate-pipeline.ps1: $script"
+            exit 2
+          }
+          $args = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $script, "-Strict")
+          $p = Start-Process -FilePath "powershell" -ArgumentList $args -Wait -PassThru -NoNewWindow
+          $code = $p.ExitCode
+          if ($null -eq $code) { $code = 1 }
+          Write-Host "validate-pipeline exit=$code"
+          exit $code
+
+  ubuntu:
+    name: validate-pipeline-ubuntu-pwsh
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Create IDE portals
+        shell: bash
+        run: |
+          set -euo pipefail
+          link="$GITHUB_WORKSPACE/.ai-gates/link-platform.sh"
+          if [ ! -f "$link" ]; then
+            echo "missing link-platform.sh: $link" >&2
+            exit 2
+          fi
+          bash "$link"
+
+      - name: Validate pipeline Strict (pwsh)
+        shell: pwsh
+        run: |
+          $script = Join-Path $env:GITHUB_WORKSPACE ".ai-gates/scripts/validate-pipeline.ps1"
+          if (-not (Test-Path -LiteralPath $script)) {
+            Write-Error "missing validate-pipeline.ps1: $script"
+            exit 2
+          }
+          & $script -Strict
+          $code = $LASTEXITCODE
+          if ($null -eq $code) { $code = 1 }
+          Write-Host "validate-pipeline exit=$code"
+          exit $code

@@ -55,4 +55,4 @@ A1（及所列条款）
 > Direct（直通道）不使用本模板/`未完成.md` 落盘；本形态仅作对话内 A#/Delta 的极简写法参考。
 
 - **策划子窗在主窗对话内产出** A#/Delta 极简切片（一句话 A# + 一句话 Delta），**仓库零落盘**（tmp 落盘也算落盘，禁止）。
-- 需落盘 / 跨会话 → **升 Standard**（落盘后才用 [plan-lite.md](./plan-lite.md) 模板）。
+- 需落盘 / 跨会话 → 先建议，不自动改车道；用户确认或点名 Standard 后才用 [plan-lite.md](./plan-lite.md) 落盘。

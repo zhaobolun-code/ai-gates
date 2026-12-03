@@ -19,8 +19,6 @@ Claude / Codex 的同名脚本跟下面同一条假设，不另开行。`cursor-
 | `post-write-gate.ps1` → `check-unity-compile.ps1` | 只提示 | 刚写过 `.cs` / `.lua`，Editor.log 里出现 `error CS`。不拦这次写入，也不跑 Unity。 | 2026-10-22 |
 | `check-hooks-drift.ps1` | 只提示 | `hooks.json` 和门禁脚本的声明对不上。 | 2026-10-22 |
 | `relight-after-compact.ps1` | 只提示 | 对话被收成摘要之前，把入口指针塞回去，避免把摘要当成约定。 | 2026-10-22 |
-| `collect-instability-prompt.ps1` | 只记录 | 用户原话里的独立整行治理信号追加进不稳度账本。不挡这次提交。 | 2026-11-16 |
-| `pm-gate-check.ps1` | 默认不拒绝 | 迭代停写开关不在时，业务写入不读不稳度。开关打开后，当前不稳度到了临时阈值才拒绝下一行业务代码。 | 2026-11-17 |
 
 只记录、不拦截：
 
@@ -28,8 +26,7 @@ Claude / Codex 的同名脚本跟下面同一条假设，不另开行。`cursor-
 - `mark-changelog-write.ps1`：变更日志写过之后打点，设施改动才放得过。
 - `mark-pm-gate.ps1`：脚本只退出。不再写 `pm-gate.json`，也不往下一轮塞 token 行。不拒绝工具。
 - `hooks/copilot/mark-pm-gate.ps1`：同样只退出，stdout 是 `{}`。把 `hooks/copilot/hooks.json` 复制到 `.github/hooks/pm-gate.json` 才生效；安装脚本不自动创建。
-- `inject-turn-tokens.ps1`：不再注入 token。`beforeSubmitPrompt` 改由 `collect-instability-prompt.ps1` 只记录治理信号。
-- `invalidate-instability-event.ps1`：本机交互终端作废一条尚未结清的计分事件。口令从键盘读入。模型调用不算。
+- `inject-turn-tokens.ps1`：不再注入 token。`beforeSubmitPrompt` 不再挂采集。
 
 ## 每端会不会响
 
@@ -44,6 +41,14 @@ Claude / Codex 的同名脚本跟下面同一条假设，不另开行。`cursor-
 | 压缩前点亮 | 只提示 | 未接线 | 未接线 | 未接线 | 未接线 | 未接线 |
 | 回复打点 | 只记录 | 只记录 | 只记录 | 未证实 | 未接线 | 未接线 |
 | 读文件 | 未接线 | 未接线 | 未接线 | 未接线 | 未接线 | 未接线 |
-| 用户原话 | 只记录 | 未接线 | 未接线 | 未接线 | 未接线 | 未接线 |
+| 用户原话 | 未接线 | 未接线 | 未接线 | 未接线 | 未接线 | 未接线 |
 
 Cursor 的 Shell 入口是 `pre-shell-gate.ps1`（先 Git，再写文件）。允许时的 JSON 按端不同：Cursor 写 `permission`，Claude 写 `permissionDecision: allow`，Codex 必须省略该字段。
+
+## 用哪个解释器
+
+判定仍在 `hooks/gate-decision.ps1`。Windows 中央库 `hooks.json`、`claude/settings.json`、`codex/hooks.json` 的命令字面仍是 `powershell`，给 PowerShell 5.1 用。macOS / Linux 由 `link-platform.ps1` 或 `link-platform.sh` 在项目侧生成一份命令文件，前缀换成 `/bin/sh .ai-gates/hooks/invoke-pwsh.sh`。生成时不顺着符号链接改中央库。项目侧文件若被改过且和生成结果、盖章哈希都对不上，脚本留下该文件并报冲突。重复运行同一份生成结果不会再写一遍。
+
+`invoke-pwsh.sh` 只负责找到 pwsh。找不到时向 stderr 写明 unwired，退出 127。钩子配置的 `failClosed` 仍是 false，所以解释器缺失不会变成一次成功的拦截。Copilot 的 `bash` 键走同一个 shim；`powershell` 键仍是 Windows 的 `powershell`。Cursor 市场插件 `cursor-marketplace/plugin-hooks.json` 统一用 `pwsh`，Windows 市场插件用户也需安装 PowerShell 7；这不改变 Windows 项目级中央配置使用 PowerShell 5.1 的行为。插件入口仍需各客户端实机确认，当前改动本身不证明钩子已经触发。
+
+检查健康读的是已经落在项目里的活动配置，外加解释器是否找得到。`unix_pwsh` 的 `Wired` 是 false。解释器在 PATH 里，或 `AI_GATES_PWSH` 指向一个文件，都不能当成客户端已经执行过钩子。Trae 仍无机器钩子。Codex 桌面是否执行这些命令，仍未证实。

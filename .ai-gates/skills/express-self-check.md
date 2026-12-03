@@ -1,43 +1,23 @@
-# Express 自检清单（= 代码审核完成）
+# Express 自检
 
-> **v3.1.3**：Express 车道完成改动后填写；**视为 CR 完成**，无需再派「代码审核」。
-> 权威路由见 [CORE.md](./CORE.md)。实现前须有 PM 的 [express-slice.md](./templates/express-slice.md)。
+Express 改完后，在同一条回复末尾写一行：只改了切片里的范围；人还没看过就写没看过；不派独立代码审。这一行不是独立代码审核。不另读切片模板。
 
 ## 何时使用
 
-- PM 判定 **车道：Express**
-- 改动完成后，在同一条回复末尾输出本清单
-- **若已建分类夹**（`执行中/{短名}/`）：本清单必须写在窗内 `express-self-check.md`，与 `express-slice.md` 成对。禁止只有 slice 长期停执行中。不强制 `未完成.md`；无 CR / 账本 / 四态。收口须 migrate → [doc-windowing.md](./references/doc-windowing.md) §与 Express
-
-## 自检清单（须逐项勾选）
-
-```markdown
-[Express 自检 — 视同代码审核]
-□ 只改了 express-slice 说定的文件/范围（未悄悄扩 scope）
-□ 切片含可证伪验收条款 A#，且改动覆盖且未越出所列 A#（见 acceptance-and-delta.md）
-□ 已读相关模块 README 硬约束；未在切片/回复中复述整模块原理
-□ 已读真实代码/API，无臆测（冲突已停并说明）
-□ 语言层/技术栈约束未违反（见 `.cursor/project-context.md`，若存在）
-□ 回归索引 / 路径前缀未改车道（热度只写建议句，不回就停在 Express）
-□ 未因文件个数、改规则、API、存档、跨模块、止损改掉 Express
-□ 日志格式符合 project-context（若存在；如有新增日志）
-□ 无已知 Console 报错，或已说明原因与后续
-□ 用户可见行为与需求/说明一致
-□ 未夸大验证（Unity 未测则写 not run，不说「已通过」）
-□ 实改超出切片已停下来说明（不因此改车道）
-```
+- 车道是 Express，改动完成后在同一条回复末尾写上面那一行
+- 不派独立代码审核，不写 `hooks-log/cr-stamp.json`
+- **若已建分类夹**（`执行中/{短名}/`）：终态仍须 migrate。不强制 `未完成.md`；无 CR / 账本 / 四态。收口见 [doc-windowing.md](./references/doc-windowing.md) §与 Express
 
 ## 输出要求
 
-- 标题 **`[Express 自检 — 视同代码审核]`**
-- 首行 **`[developer]`**
-- 须含 **`车道：Express`** 与 **`证据等级：static-checked(静态核对)`**
-- 任一 □ 无法满足 → **不得**声明通过。文件个数、改规则、API、存档、跨模块、止损都不改车道。到档只写建议句。
+- 同一条末尾一行。不写标题「视同代码审核」，也不用首行 `[developer]` 冒充审核岗
+- 人还没看过，就写没看过
+- 文件个数、改规则、API、存档、跨模块、止损都不改车道。到档只写建议句
 
 ## 与代码审核岗
 
 | 车道 | 代码审核 |
 | --- | --- |
-| Express | **本清单 = 审核完成** |
+| Express | 一行自检，不派独立代码审核 |
 | Direct | **不走本清单**（完成 = 隔离 CR，见 [code-reviewer/SKILL.md](./code-reviewer/SKILL.md)） |
 | Standard / Full | Read `code-reviewer/SKILL.md` |

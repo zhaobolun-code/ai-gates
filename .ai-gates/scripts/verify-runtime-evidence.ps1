@@ -36,7 +36,9 @@
   范围内没有任何绝对时间戳时，仍用文件最后写入时间，freshnessBasis=file_mtime。
 
 .PARAMETER EditorLogPath
-  默认 Windows 标准路径 $env:LOCALAPPDATA\Unity\Editor\Editor.log。
+  显式路径优先。省略时先认 AI_GATES_UNITY_EDITOR_LOG，再认平台默认。
+  Windows 默认仍是 $env:LOCALAPPDATA\Unity\Editor\Editor.log。
+  macOS 默认是 ~/Library/Logs/Unity/Editor.log。Linux 没有既定默认，返回空并按日志缺失处理。
 
 .PARAMETER TailLines
   只扫描日志末尾这么多行（避免整份大文件灌进内存/上下文），默认 20000。
@@ -71,7 +73,7 @@ param(
 
     [int]$SinceMinutes = 30,
 
-    [string]$EditorLogPath = "$env:LOCALAPPDATA\Unity\Editor\Editor.log",
+    [string]$EditorLogPath = "",
 
     [int]$TailLines = 20000,
 
@@ -81,6 +83,17 @@ param(
 
     [string]$OutputPath
 )
+
+if (-not (Get-Command Get-AiGatesUnityEditorLogPath -ErrorAction SilentlyContinue)) {
+    $hostRuntime = Join-Path (Split-Path -Parent $PSScriptRoot) 'hooks\host-runtime.ps1'
+    if (-not (Test-Path -LiteralPath $hostRuntime)) {
+        $hostRuntime = Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'hooks') 'host-runtime.ps1'
+    }
+    if (Test-Path -LiteralPath $hostRuntime) { . $hostRuntime }
+}
+if ([string]::IsNullOrWhiteSpace($EditorLogPath)) {
+    $EditorLogPath = [string](Get-AiGatesUnityEditorLogPath)
+}
 
 # 专用 unity-verify- 日志：未显式 -TailLines 时默认全文件（修 G1 LiquidIngress 假红）
 if (-not $PSBoundParameters.ContainsKey('TailLines') -and
@@ -145,7 +158,7 @@ if ($KeywordList.Count -eq 0) {
 }
 
 # --- 1. 日志文件存在性（不存在 = 不阻塞，如实上报） ---
-if (-not (Test-Path -LiteralPath $EditorLogPath)) {
+if ([string]::IsNullOrWhiteSpace($EditorLogPath) -or -not (Test-Path -LiteralPath $EditorLogPath)) {
     $result = New-Result -ok $false -reason "editor_log_not_found"
     Write-ResultAndExit -result $result -exitCode 2
 }

@@ -46,14 +46,14 @@
 
 **用户本轮（默认教）**：`准` / `按推荐`（「准」不含抽离；「准」=定版+改码仍对）
 **抽离另口令（同一确认包后缀，不是第二轮确认）**：`准, 抽离` / `准, 另开抽离窗`
-**退出 Auto（Standard/Full）**：`准, 不 Auto` / `不要 Auto` / `单步`（须显式；禁止把沉默当退出；兼容旧写「准但不 Auto」）
+**单步口令（与「准」相同，不是退出默认 Auto）**：`准, 不 Auto` / `不要 Auto` / `单步` 仍只做当前一步。「准」本身就不进入 Auto 执行模式（兼容旧写「准但不 Auto」）
 **兼容识别（不写入确认包正文）**：旧口语「听你的」「开干」「做吧」；以及中断恢复时的 `做 Step N`
 
 **同条自动**：
 
 1. `implementation-ready`，`可交给程序员`=是
 2. `in-progress`
-3. Standard/Full：默认启用 Auto（§H；`auto_steps_done=0`），除非用户用了退出句；Express / Direct：**不**启用 Auto
+3. Standard/Full：不默认启用 Auto，`auto_steps_done` 保持未启动，除非用户另行点名「本窗 Auto」或「继续 Auto」（§H）。Express / Direct：**不**启用该执行模式，也不因此改车道
 4. `[developer]` 立即改码（仅当前 Step / 登记窗）：Standard / Full 的业务改码 **必须** Task 子窗；Express / Direct 由主窗改。按 [model-routing.md](./model-routing.md) 解析后的首选 slug **显式**传 `model=`（project-context §模型路由优先）。Direct CR 必须隔离；普通 Standard L1 可主窗同会话复核并标「非独立 CR」；更高档按 [isolated-review.md](./isolated-review.md) 隔离路由。
 
 **派策划 Task**：提示词禁点名典故 / 「很像某某模式」；扫 `design-patterns.md` 触发症状由策划完成。细则 [execution-discipline.md](./execution-discipline.md) §设计模式一问。
@@ -92,7 +92,7 @@
 3. README 一行或派 docs
 4. **Exit 分支（机械）**：
    - **热路径批量回归义务（叠加）**：若 `.cursor/project-context.md` 有 **§热路径批量回归**，且 Mandatory 触及表内路径 glob → 标 `step-completed` / `runtime-validated` **前**须表内场景 ID exit 0（JSON；跑前关 Unity Editor）；不跑/红不得标过；**禁**批量回归绿冒充业务 A#（≠有意义评审）。无该节则本条不触发。
-   - **命中 AI 验收**：Mandatory **无**业务 C#（路径规则就在本条下面）**且**「Unity 验证」trim 后大小写不敏感精确∈{`无`,`N/A`,`Skill/Doc-only`}，**且** verify 派发齐套已存在（lifecycle `mode=verify` + `templates/verify-dispatch.md` + 模型表「验收/verify」行）→ 主窗 PM **必须**落 `证据/_Step{NN}-验收派发.md` 并派高规格验收子窗（`mode=verify`，显式 `model=` 高质量档；剧本=本 Step Unity 验证+Regression；子窗禁改任何仓库交付物）。**禁止**只写 `await_human reason=unity_test` 干等。派发前可瞬态 `stop_reason=await_verify reason=ai_static`（子窗返回后消）。通过≡「测试通过」走 §E 同条抬升+Auto 续；不通过≡测失败（diagnosis/L0）。
+   - **命中 AI 验收**：Mandatory **无**业务 C#（路径规则就在本条下面）**且**「Unity 验证」trim 后大小写不敏感精确∈{`无`,`N/A`,`Skill/Doc-only`}，**且** verify 派发齐套已存在（lifecycle `mode=verify` + `templates/verify-dispatch.md` + 模型表「验收/verify」行）→ 主窗 PM **必须**落 `证据/_Step{NN}-验收派发.md` 并派高规格验收子窗（`mode=verify`，显式 `model=` 高质量档；剧本=本 Step Unity 验证+Regression；子窗禁改任何仓库交付物）。**禁止**只写 `await_human reason=unity_test` 干等。派发前可瞬态 `stop_reason=await_verify reason=ai_static`（子窗返回后消）。通过≡「测试通过」走 §E 同条抬升；仅执行模式已另行点名时才按 §H 续跑，未点名则只收当前 Step。不通过≡测失败（diagnosis/L0）。
      - 只看 Mandatory **列出的将改路径**（不是正文或注释里随口提到的文件名）。
      - **算业务 C#**：路径匹配 `**/*.{cs}`（大小写不敏感）且（路径含 `/Runtime/` 或 `/Editor/`，大小写不敏感）或（路径在 `Assets/**` 下以 `.cs` 结尾且非 `.cursor/**`）。
      - **不算业务 C#**：仅文档字符串提及 `.cs` 名；或 Mandatory 只改 `.cursor/**` / `*.md` / `*.ps1`（及同类非业务交付物）。
@@ -136,11 +136,11 @@
 ## H. Auto 连跑（Loop Engineering）
 
 > 权威细则：[loop-engineering.md](./loop-engineering.md)。本节为 handoff 接线；**不**改写 §0 / §G / 一次确认包 / 上节经验提议正文职责。
-> 「准」只开始当前这一步，不连跑后续 Step。这不是路由车道。Express / Direct 也不连跑。
+> 「准」只开始当前这一步，不连跑后续 Step，也不启用 Auto 执行模式。这不是路由车道。人点名「Auto车道」不写入 `lane`。Express / Direct 也不连跑。
 
 ### 启动
 
-Standard/Full：确认包【推荐】「准」→ 定版并改当前这一步。不默认连跑后续 Step。**禁止**「准」后再单独问一轮是否连跑。Express / Direct 同样只做当前这一刀。Direct 默认单会话、不落盘。
+Standard/Full：确认包【推荐】「准」→ 定版并改当前这一步。不默认连跑后续 Step，不把「准」当成默认 Auto。连跑要另行点名「本窗 Auto」或「继续 Auto」。**禁止**「准」后再单独问一轮是否连跑。Express / Direct 同样只做当前这一刀，不启用该执行模式，也不因此改车道。Direct 默认单会话、不落盘。
 
 ### 方案 A（每 Step）
 
@@ -155,7 +155,7 @@ Standard/Full：确认包【推荐】「准」→ 定版并改当前这一步。
 | --- | --- |
 | **「本窗 Auto」** | 仅已批准范围启动/重启/预算用尽后推进；步数重置为 0；**硬前置**推进下一 Step 时文档已是 `runtime-validated`（可仍带 `reason=max_auto_steps`）；**禁止**在 `step-completed` 待验时清 reason/开下一 Step；不得新范围、不得重置触顶 `repair_rounds` |
 | **「继续 Auto」** | 仅普通待验签收后（已 `runtime-validated`、非 `max_auto_steps`）；**不重置**计数；预算用尽时**无效** |
-| 「测试通过」同条 / AI 验收通过 | 非预算用尽可续跑下一 Step；预算用尽保留 reason，须「本窗 Auto」 |
+| 「测试通过」同条 / AI 验收通过 | 仅执行模式已另行点名且非预算用尽时可续跑下一 Step；未点名则只收当前 Step。预算用尽保留 reason，须「本窗 Auto」 |
 | 新范围 | 重新 PM +「准」 |
 | 「测试不通过」/ AI 验收不通过 | §D + diagnosis-gates §0：追加黑板；可自动跟 → 同条跟推荐（留据，须带黑板≤3 条）至再次待验；硬停/触顶 A# 复议 → 确认包等人 |
 

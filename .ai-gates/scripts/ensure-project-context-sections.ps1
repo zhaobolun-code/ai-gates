@@ -50,7 +50,7 @@ function Read-TextFile {
 
 function Split-Lines {
     param([string]$Text)
-    return @($Text -split "`r?`n", -1)
+    return @($Text -split "`r?`n")
 }
 
 function Get-SectionSpan {

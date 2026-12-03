@@ -1,18 +1,141 @@
 #!/usr/bin/env bash
-# link-platform.sh — 创建各 IDE 到中央技能库 .ai-gates/ 的传送门（macOS / Linux 符号链接）。
-# 用法（仓库根）： bash .ai-gates/link-platform.sh
-# 可选： --accept-codex-migration  --no-migrate
+# link-platform.sh — macOS / Linux portals into .ai-gates/.
+# Directory portals are symlinks. Hook command files are generated beside the
+# project so the canonical Windows powershell commands are not edited in place.
+# Usage (repo root): bash .ai-gates/link-platform.sh
+# Optional: --accept-codex-migration  --no-migrate  --repo-root PATH
+#           --print-hook-text FILE
 set -euo pipefail
 NO_MIGRATE=0
 ACCEPT_CODEX_MIGRATION=0
+PRINT_HOOK_TEXT=""
+REPO_ROOT_ARG=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-migrate) NO_MIGRATE=1 ;;
     --accept-codex-migration) ACCEPT_CODEX_MIGRATION=1 ;;
+    --repo-root)
+      shift
+      REPO_ROOT_ARG="${1:-}"
+      ;;
+    --print-hook-text)
+      shift
+      PRINT_HOOK_TEXT="${1:-}"
+      ;;
   esac
   shift
 done
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+AI_GATES_HOOK_SHIM='.ai-gates/hooks/invoke-pwsh.sh'
+AI_GATES_HOOK_DATA=""
+
+load_hook_data() {
+  AI_GATES_HOOK_DATA=""
+  IFS= read -r -d '' AI_GATES_HOOK_DATA < "$1" || true
+  case "$AI_GATES_HOOK_DATA" in
+    $'\xEF\xBB\xBF'*) AI_GATES_HOOK_DATA="${AI_GATES_HOOK_DATA#$'\xEF\xBB\xBF'}" ;;
+  esac
+}
+
+shell_token() {
+  local t="$1"
+  local bsq
+  bsq='\"'
+  case "$t" in
+    *[!A-Za-z0-9._/+:@=-]*)
+      printf '%s' "${bsq}${t}${bsq}"
+      ;;
+    *)
+      printf '%s' "$t"
+      ;;
+  esac
+}
+
+transform_hook_commands() {
+  local shim="$AI_GATES_HOOK_SHIM"
+  local bsq marker_exe marker guard data i_exe i_ps idx use after token consumed rest i ch
+  local shim_tok script_tok repl pre pre2
+  bsq='\"'
+  marker_exe='powershell.exe -NoProfile -ExecutionPolicy Bypass -File '
+  marker='powershell -NoProfile -ExecutionPolicy Bypass -File '
+  guard=0
+  while [[ $guard -lt 64 ]]; do
+    guard=$((guard + 1))
+    data="$AI_GATES_HOOK_DATA"
+    i_exe=-1
+    i_ps=-1
+    case "$data" in
+      *"$marker_exe"*)
+        pre=${data%%"$marker_exe"*}
+        i_exe=${#pre}
+        ;;
+    esac
+    case "$data" in
+      *"$marker"*)
+        pre2=${data%%"$marker"*}
+        i_ps=${#pre2}
+        ;;
+    esac
+    idx=-1
+    use=""
+    if [[ $i_exe -ge 0 ]]; then
+      if [[ $i_ps -lt 0 || $i_exe -le $i_ps ]]; then
+        idx=$i_exe
+        use=$marker_exe
+      fi
+    fi
+    if [[ $idx -lt 0 && $i_ps -ge 0 ]]; then
+      idx=$i_ps
+      use=$marker
+    fi
+    if [[ $idx -lt 0 ]]; then
+      break
+    fi
+    after="${data:$((idx + ${#use}))}"
+    token=""
+    consumed=0
+    if [[ "$after" == "$bsq"* ]]; then
+      rest="${after#"$bsq"}"
+      token="${rest%%"$bsq"*}"
+      consumed=$(( ${#bsq} + ${#token} + ${#bsq} ))
+    else
+      i=0
+      while [[ $i -lt ${#after} ]]; do
+        ch=${after:$i:1}
+        case "$ch" in
+          [[:space:]]|'"') break ;;
+        esac
+        token="${token}${ch}"
+        i=$((i + 1))
+      done
+      consumed=$i
+    fi
+    if [[ $consumed -le 0 || -z "$token" ]]; then
+      break
+    fi
+    shim_tok=$(shell_token "$shim")
+    script_tok=$(shell_token "$token")
+    repl="/bin/sh ${shim_tok} ${script_tok}"
+    AI_GATES_HOOK_DATA="${data:0:idx}${repl}${after:$consumed}"
+  done
+}
+
+if [[ -n "$PRINT_HOOK_TEXT" ]]; then
+  if [[ ! -f "$PRINT_HOOK_TEXT" ]]; then
+    echo "hook file not found: $PRINT_HOOK_TEXT" >&2
+    exit 1
+  fi
+  load_hook_data "$PRINT_HOOK_TEXT"
+  transform_hook_commands
+  printf '%s' "$AI_GATES_HOOK_DATA"
+  exit 0
+fi
+
+if [[ -n "$REPO_ROOT_ARG" ]]; then
+  ROOT="$(cd "$REPO_ROOT_ARG" && pwd)"
+else
+  ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fi
 CENTRAL="$ROOT/.ai-gates"
 CONFLICTS=()
 if [[ ! -f "$CENTRAL/skills/CORE.md" ]]; then
@@ -146,58 +269,137 @@ link_file() {
   ln -s "$target" "$link"
   echo "linked: $label -> $target"
 }
+sha256_file() {
+  local f="$1"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$f" | awk '{print tolower($1)}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$f" | awk '{print tolower($1)}'
+  else
+    echo "ai-gates: need sha256sum or shasum to verify generated hook files" >&2
+    return 1
+  fi
+}
+
+stamp_generated_hash() {
+  local f="$1" line
+  [[ -f "$f" ]] || return 1
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    case "$line" in
+      generated_sha256=*)
+        printf '%s' "${line#generated_sha256=}"
+        return 0
+        ;;
+    esac
+  done < "$f"
+  return 1
+}
+
+write_hook_stamp() {
+  local dest="$1" src_hash="$2" gen_hash="$3"
+  printf 'source_sha256=%s\ngenerated_sha256=%s\n' "$src_hash" "$gen_hash" > "${dest}.aigates-generated"
+}
+
+install_generated_hook() {
+  local canon="$1" dest="$2" label="$3"
+  local saved tmp actual expected dest_hash gen_hash src_hash stamp_hash
+  saved="$AI_GATES_HOOK_DATA"
+  load_hook_data "$canon"
+  transform_hook_commands
+  tmp="$(mktemp)"
+  printf '%s' "$AI_GATES_HOOK_DATA" > "$tmp"
+  AI_GATES_HOOK_DATA="$saved"
+  if [[ -L "$dest" ]]; then
+    actual="$(link_target_abs "$dest")"
+    expected="$(comparable_path "$canon")"
+    if same_target "$actual" "$expected"; then
+      rm "$dest"
+    else
+      echo "CONFLICT: $label is a link to $actual, not $canon. Left unchanged."
+      CONFLICTS+=("$label (custom link)")
+      rm -f "$tmp"
+      return
+    fi
+  elif [[ -e "$dest" ]] && hardlink_points_to "$dest" "$canon"; then
+    rm "$dest"
+  fi
+  gen_hash="$(sha256_file "$tmp")"
+  src_hash="$(sha256_file "$canon")"
+  if [[ -e "$dest" ]]; then
+    dest_hash="$(sha256_file "$dest")"
+    if [[ "$dest_hash" == "$gen_hash" ]]; then
+      write_hook_stamp "$dest" "$src_hash" "$gen_hash"
+      echo "unchanged: $label"
+      rm -f "$tmp"
+      return
+    fi
+    stamp_hash=""
+    if [[ -f "${dest}.aigates-generated" ]]; then
+      stamp_hash="$(stamp_generated_hash "${dest}.aigates-generated" || true)"
+    fi
+    if [[ -n "$stamp_hash" && "$stamp_hash" == "$dest_hash" ]]; then
+      rm -f "$dest"
+    elif [[ "$dest_hash" == "$src_hash" ]]; then
+      rm -f "$dest"
+    else
+      echo "CONFLICT: $label differs from the generated hook command and was left unchanged: $dest"
+      CONFLICTS+=("$label (custom hook command file)")
+      rm -f "$tmp"
+      return
+    fi
+  fi
+  mkdir -p "$(dirname "$dest")"
+  cp "$tmp" "$dest"
+  rm -f "$tmp"
+  write_hook_stamp "$dest" "$src_hash" "$gen_hash"
+  echo "written: $label"
+}
+
+install_unix_codex_layout() {
+  local link="$ROOT/.codex" target="$CENTRAL/codex"
+  if [[ -L "$link" ]]; then
+    echo "CONFLICT: .codex is still a symlink. Not writing hook commands through it."
+    CONFLICTS+=(".codex (still a symlink)")
+    return
+  fi
+  mkdir -p "$link"
+  link_file "$link/config.toml" "$target/config.toml" ".codex/config.toml"
+  install_generated_hook "$target/hooks.json" "$link/hooks.json" ".codex/hooks.json"
+}
+
+install_claude_portals() {
+  mkdir -p "$ROOT/.claude"
+  install_generated_hook "$CENTRAL/claude/settings.json" "$ROOT/.claude/settings.json" ".claude/settings.json"
+  if [[ -f "$CENTRAL/claude/mcp.json" ]]; then
+    link_file "$ROOT/.mcp.json" "$CENTRAL/claude/mcp.json" ".mcp.json"
+  fi
+  link_dir "$ROOT/.claude/agents" "$CENTRAL/claude/agents" ".claude/agents"
+  link_dir "$ROOT/.claude/skills" "$CENTRAL/skills" ".claude/skills"
+}
+
 link_codex() {
   local link="$ROOT/.codex" target="$CENTRAL/codex"
-  if [[ -e "$link" || -L "$link" ]]; then
-    if [[ -L "$link" ]]; then
-      local actual expected
-      actual="$(link_target_abs "$link")"
-      expected="$(comparable_path "$target")"
-      if same_target "$actual" "$expected"; then
-        echo "OK (linked): .codex -> $actual"
-      else
-        report_stale ".codex" "$link" "$actual" "$expected"
-      fi
+  if [[ -L "$link" ]]; then
+    local actual expected
+    actual="$(link_target_abs "$link")"
+    expected="$(comparable_path "$target")"
+    if same_target "$actual" "$expected"; then
+      rm "$link"
+    else
+      report_stale ".codex" "$link" "$actual" "$expected"
       return
     fi
-    if [[ "$NO_MIGRATE" -eq 1 ]]; then
-      echo ".codex exists as a real directory; re-run without --no-migrate to migrate it." >&2
-      exit 1
-    fi
-    mkdir -p "$target"
-    local ts backup conflict=0
-    ts="$(date +%Y%m%d%H%M%S)"
-    backup="$CENTRAL/tmp/codex-migrate-backup-$ts"
-    for f in hooks.json config.toml; do
-      if [[ -f "$link/$f" && ! -f "$target/$f" ]]; then
-        cp -f "$link/$f" "$target/$f"
-        echo "migrated: $link/$f -> $target/$f"
-      elif [[ -f "$link/$f" && -f "$target/$f" ]]; then
-        if cmp -s "$link/$f" "$target/$f"; then
-          echo "migrate skip (same hash): $f"
-        else
-          mkdir -p "$backup"
-          cp -f "$link/$f" "$backup/$f"
-          echo "DIFF: old=$link/$f new=$target/$f backup=$backup/$f"
-          conflict=1
-        fi
-      fi
-    done
-    if [[ "$conflict" -eq 1 && "$ACCEPT_CODEX_MIGRATION" -eq 0 ]]; then
-      echo "Review the backup, then re-run with --accept-codex-migration. Not deleting old .codex, not creating a new link."
-      CONFLICTS+=(".codex (content differs; backup $backup)")
-      return
-    fi
-    rm -rf "$link"
   fi
-  ln -s "$target" "$link"
-  echo "linked: .codex -> $target"
+  # Unix hook commands live in a real directory; never migrate or remove it.
+  # install_generated_hook and link_file preserve conflicting user files.
+  install_unix_codex_layout
 }
 for d in skills hooks scripts rules; do
   link_dir "$ROOT/.cursor/$d" "$CENTRAL/$d" ".cursor/$d"
 done
-link_file "$ROOT/.cursor/hooks.json" "$CENTRAL/hooks.json" ".cursor/hooks.json"
+install_generated_hook "$CENTRAL/hooks.json" "$ROOT/.cursor/hooks.json" ".cursor/hooks.json"
 link_codex
+install_claude_portals
 if [[ -L "$ROOT/.trae/skills" ]]; then
   actual="$(link_target_abs "$ROOT/.trae/skills")"
   expected="$(comparable_path "$CENTRAL/skills")"

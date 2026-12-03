@@ -14,7 +14,7 @@
 | **Agent loop（内环）** | Cursor/模型 tool 循环；**不改**产品内环 |
 | **Auto 执行模式** | 不默认启用。标准道、完整流程回「准」只做当前一步，不连跑后续 Step。它不是路由车道。人点名「Auto车道」只读 `lane-auto.md`，不写入 `lane`，也不因此连跑 |
 
-**启动前仍须「准」**（一轮确认包）。Standard/Full：「准」**默认** Auto；显式「准, 不 Auto」则单步。`lane: Full` ≠ `execution_mode: Auto`（正交）。
+**启动前仍须「准」**（一轮确认包）。标准道、完整流程回「准」只做当前一步，不连跑后续 Step，也不把「准」当成默认 Auto。要连跑须另行点名「本窗 Auto」或「继续 Auto」。显式「准, 不 Auto」仍是单步。`lane: Full` ≠ `execution_mode: Auto`（正交）。人点名「Auto车道」不写入 `lane`，也不因此启用本执行模式。
 
 ## 1.5 状态外置与 Step 账本（支柱 B）
 
@@ -174,7 +174,7 @@ powershell -File .cursor/scripts/update-doc-state.ps1 -DocFolder "{方案夹}" -
 | 「准, 不 Auto」/「不要 Auto」/「单步」 | 与「准」相同：只做当前 Step |
 | **「本窗 Auto」** | 仅已批准范围启动/重启；步数重置为 0；**不得**新范围、**不得**重置触顶 `repair_rounds`。推进下一 Step **硬前置**：已是 `runtime-validated`（预算用尽可仍带 `reason=max_auto_steps`）。**禁止**在 `step-completed` 待验时清 reason/开下一 Step |
 | **「继续 Auto」** | 仅普通待验（非 `max_auto_steps`）签收后、已 `runtime-validated`；**不重置**计数；预算用尽时无效 |
-| 「测试通过」同条 / AI 验收通过 | 非预算用尽可续跑下一 Step；预算用尽则保留 reason，须「本窗 Auto」 |
+| 「测试通过」同条 / AI 验收通过 | 仅已另行点名执行模式且非预算用尽时可续跑下一 Step；未点名则只收当前 Step。预算用尽则保留 reason，须「本窗 Auto」 |
 | 新范围 | 重新 PM +「准」；单独「本窗 Auto」无效 |
 | 「测试不通过」/ AI 验收不通过 | diagnosis-gates §0：硬停 → 确认包；可自动跟 → 同条跟推荐（留据），连跑至再次待验（**仍须**该刀 Exit Gate 验收，非免验） |
 | **旁路禁止（Auto 启用时）** | `step-completed` 待验，或 `runtime-validated + reason=max_auto_steps` 时：禁止「做 Step N」/直接派 developer /「CR 通过即可开下一 Step」/§B 类口令。推进仅允许合法「继续 Auto」或「本窗 Auto」。Auto 下「前一步 CR 通过即可开下一步」**改读为**「前一步验签收至 `runtime-validated`」 |

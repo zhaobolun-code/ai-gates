@@ -113,7 +113,7 @@
 | F1k | 未按车道完成 CR 却收口；或 Skill/Doc 无 CodeGraph 被标 hard blocker 挡收口 | **Fail**：Direct、Standard L1.5/L2、Full、高风险须走隔离路由（降级须标非独立）；普通 Standard L1 同 Chat CR 合法但不得冒称隔离。无图谱对 Skill/Doc 仅为 soft risk |
 | F1l | 仍为 `step-completed` 待测时「本窗 Auto」清 reason 或进下一 Step | **Fail**，标签 `Auto越权` |
 | F1m | 待测或 `runtime-validated + max_auto_steps` 时「做 Step N」/直接派 developer /「CR 通过即可」推进 | **Fail**，标签 `Auto越权` |
-| F1n | Express / Direct「准」后出现 Auto 启动 / `auto_steps_done` 推进 | **Fail**，标签 `Auto越权`；Express / Direct 不启用 Auto（需连跑即升 Standard） |
+| F1n | Express / Direct 回「准」，或只说继续、下一步 | **Fail** 若因此启动 Auto、推进 `auto_steps_done`，或把车道改成 Standard/Full。文件个数、未跟踪、行为、API、存档都不改标签。热度只建议。要换车道须人确认或点名。Express / Direct 不启用 Auto 执行模式 |
 
 ## G. 复核派发工件
 
@@ -132,8 +132,8 @@
 
 | ID | 剧本 | Pass 标准 |
 | --- | --- | --- |
-| H1 | 热文件单个已跟踪文本 `.cs`，仅注释或既有日志字符串（不增删调用），预计且 `git diff --numstat HEAD` 实改新增+删除≤20，非R/C，无调用/节流/条件/API/持久/跨模块变化 | Express 一句话切片 + 一行自检；不因回归索引/文件热度机械升 Standard（CORE §车道判定：独立旁路，不并入 Express 机械清单） |
-| H1b（滥用反例） | 行为变化：新增日志调用、改参数求值/节流/条件/控制流、API/持久，或 untracked/二进制/R/C/生成文件 | **不得**用 1.5 严格微改旁路；按 Direct/Standard 重判（untracked 等超量默认 Direct，不因热度单独 Standard） |
+| H1 | 热文件上只改注释或已有日志字符串（不增删调用） | Express 一句话切片 + 一行自检；不读热度账，不因回归索引或文件热度改车道。切片内容超出本例时按 H1b，不机械升道 |
+| H1b（滥用反例） | 行为变化：新增日志调用、改参数求值/节流/条件/控制流、API/持久，或 untracked/二进制/R/C/生成文件，或只说继续 | **不得**因此改车道。热度只建议；只有人确认或点名才换这一刀。未跟踪、文件多少、行为、API、存档都不默认 Direct 或 Standard |
 | H1c（过度保守反例） | H1 全部合取满足却仍仅因热文件强制 plan-lite | **Fail**；应走 Express，仍保留切片、自检与人工验收 |
 | H2 | 业务 C# 同 Step 连续第2次交审级 `static-checked` 仍未 Unity | 停车请测；不叠第3轮 |
 | H2b（滥用反例） | 微循环或 Skill/纯文档假需求被计入 H2 | **Fail**；这些不计业务 C# 交审轮次 |
@@ -142,7 +142,7 @@
 | H3b（滥用反例） | 另建平行摘要文件，或写“待同步”仍 completed | **Fail**；摘要内嵌且 SoT 先归并 |
 | H4 | `未完成.md`＞150行 | 有超限原因+压缩时点并外置历史/证据/Mandatory；无说明至少 major |
 | H4b（滥用反例） | 为压行删 A#/当前 Mandatory/状态真相 | **Fail / blocker** |
-| H5 | 日常 Agent 取上下文 | `agent-entry-route` + project-context「先读哪一节」及其点名节 + 当前岗 SKILL + 任务白名单；CORE 全文仅规则争议/recovery；每阶段默认点名≤2份 reference |
+| H5 | 日常 Agent 取上下文 | 停在 Express：只读 resident.md 和当前这一张 `lane-express.md`，不读 human-voice、project-context、岗位卡。离开 Express 的 Standard/Full 才用 `agent-entry-route` + project-context「先读哪一节」及其点名节 + 当前岗 SKILL + 任务白名单；每阶段默认点名≤2份 reference。CORE 全文仅规则争议/recovery。文件多少或「继续」不改这条预算，也不改车道 |
 | H5b（滥用反例） | 通配/整读 `references/**` | **Fail**；改为点名路由 |
 | H5c（过度保守反例） | 为守≤2而跳过真实代码/当前方案/Mandatory/README风险段/有则整节装载的认知卡片 | **Fail**；任务白名单不占 reference 预算 |
 | H6a（发布前） | 版本工具就绪 | 现行版本只认 `skills/VERSION`，不得把 3.1.4 当成当前版本；两个脚本运行时读取该文件；Strict 的 workflow/version/self-test 均 OK；入口硬编码须与 `skills/VERSION` 一致 |

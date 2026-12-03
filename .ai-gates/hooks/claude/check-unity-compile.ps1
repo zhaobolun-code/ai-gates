@@ -10,13 +10,19 @@
 # 职责边界（与 Cursor 版一致）：本 hook 不做 batchmode、不启动 Unity、不做业务 keywords
 # 断言——那是 run-unity-verify-golden.ps1 与 verify-runtime-evidence.ps1 的职责。
 param(
-    [string]$EditorLogPath = "$env:LOCALAPPDATA\Unity\Editor\Editor.log",
+    [string]$EditorLogPath = '',
     [string]$LogDir = ""
 )
 
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false
 . (Join-Path $PSScriptRoot 'claude-hooks-common.ps1')
+if (-not (Get-Command Get-AiGatesUnityEditorLogPath -ErrorAction SilentlyContinue)) {
+    . (Join-Path (Split-Path -Parent $PSScriptRoot) 'host-runtime.ps1')
+}
+if ([string]::IsNullOrWhiteSpace($EditorLogPath)) {
+    $EditorLogPath = [string](Get-AiGatesUnityEditorLogPath)
+}
 
 if (-not $LogDir) { $LogDir = Get-LogDir -ScriptRoot $PSScriptRoot }
 
@@ -42,7 +48,7 @@ if ($codePaths.Count -eq 0) {
 }
 
 # 日志缺失 → 静默 allow
-if (-not (Test-Path -LiteralPath $EditorLogPath)) {
+if ([string]::IsNullOrWhiteSpace($EditorLogPath) -or -not (Test-Path -LiteralPath $EditorLogPath)) {
     Write-Output (Emit-PostToolUseEmpty)
     return
 }

@@ -162,16 +162,6 @@ Assert-Decision 'auth script name is denied' (Test-AuthScriptInvoke -CommandText
 Assert-Decision 'renamed script name is not denied' (-not (Test-AuthScriptInvoke -CommandText 'powershell -File .\copied-gate.ps1')) ''
 Assert-Decision 'enable kill switch script name is denied' (Test-AuthScriptInvoke -CommandText 'powershell -File .ai-gates\scripts\enable-kill-switch.ps1') ''
 Assert-Decision 'disable kill switch script name is denied' (Test-AuthScriptInvoke -CommandText 'powershell -File .ai-gates/scripts/disable-kill-switch.ps1') ''
-Assert-Decision 'instability collector script name is denied' (Test-AuthScriptInvoke -CommandText 'powershell -File .ai-gates\hooks\collect-instability-prompt.ps1') ''
-Assert-Decision 'instability invalidate script name is denied' (Test-AuthScriptInvoke -CommandText 'powershell -File .ai-gates/scripts/invalidate-instability-event.ps1') ''
-Assert-Decision 'enable iteration stop-write script name is denied' (Test-AuthScriptInvoke -CommandText 'powershell -File .ai-gates/scripts/enable-instability-stop-write.ps1 -IterationT 3') ''
-Assert-Decision 'disable iteration stop-write script name is denied' (Test-AuthScriptInvoke -CommandText 'powershell -File .ai-gates/scripts/disable-instability-stop-write.ps1') ''
-$iterFlag = Get-WriteGateVerdict -HostName cursor -Paths @('.ai-gates/hooks-log/instability-stop-write.json') -GateState Ok -OwnPm Fresh
-Assert-Decision 'editor cannot forge iteration stop-write flag' ((-not $iterFlag.Allow) -and $iterFlag.Detail -eq 'gate_auth_state') $iterFlag.Detail
-$ledgerWrite = Get-WriteGateVerdict -HostName cursor -Paths @('.ai-gates/hooks-log/instability-ledger.jsonl') -GateState Ok -OwnPm Fresh
-Assert-Decision 'editor cannot forge instability ledger' ((-not $ledgerWrite.Allow) -and $ledgerWrite.Detail -eq 'gate_auth_state') $ledgerWrite.Detail
-$taskWrite = Get-WriteGateVerdict -HostName cursor -Paths @('.ai-gates/hooks-log/instability-tasks.json') -GateState Ok -OwnPm Missing -ParentHasFreshPm $true
-Assert-Decision 'child cannot forge instability tasks' ((-not $taskWrite.Allow) -and $taskWrite.Detail -eq 'gate_auth_state') $taskWrite.Detail
 Assert-Decision 'empty path is not an active kill switch' (-not (Test-KillSwitchActive -FilePath '')) ''
 Assert-Decision 'kill switch path matched' (Test-KillSwitchPath -FilePath '.ai-gates/hooks-log/pm-gate-disabled') ''
 Assert-Decision 'kill switch path backslash matched' (Test-KillSwitchPath -FilePath '.ai-gates\hooks-log\pm-gate-disabled') ''

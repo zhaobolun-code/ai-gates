@@ -12,31 +12,103 @@
 # 注意：本文件故意不用 param() 块，避免被 . 点源时因 PowerShell 大小写不敏感
 # 覆盖调用方的 $repoRoot。
 
+if (-not (Get-Command Get-AiGatesHookLaunchKind -ErrorAction SilentlyContinue)) {
+    $aiGatesPackRoot = Split-Path -Parent $PSScriptRoot
+    $aiGatesHostRuntime = Join-Path (Join-Path $aiGatesPackRoot 'hooks') 'host-runtime.ps1'
+    if (Test-Path -LiteralPath $aiGatesHostRuntime) { . $aiGatesHostRuntime }
+}
+
+function Add-AiGatesHookCommandValues {
+    param($Node, [System.Collections.Generic.List[string]]$Sink, [string[]]$Names)
+    if ($null -eq $Node) { return }
+    if ($Node -is [string] -or $Node -is [ValueType]) { return }
+    if ($Node -is [System.Collections.IEnumerable] -and -not ($Node -is [System.Management.Automation.PSCustomObject])) {
+        foreach ($item in @($Node)) { Add-AiGatesHookCommandValues -Node $item -Sink $Sink -Names $Names }
+        return
+    }
+    foreach ($prop in @($Node.PSObject.Properties)) {
+        $take = $false
+        foreach ($name in $Names) {
+            if ($prop.Name -eq $name) { $take = $true }
+        }
+        if ($take -and $prop.Value -is [string]) {
+            $Sink.Add([string]$prop.Value) | Out-Null
+        } else {
+            Add-AiGatesHookCommandValues -Node $prop.Value -Sink $Sink -Names $Names
+        }
+    }
+}
+
+function Get-AiGatesActiveHookCommands {
+    param([string]$RepoRoot, [string]$PlatformName)
+    $list = New-Object System.Collections.Generic.List[string]
+    $files = @(
+        @{ Path = (Join-AiGatesPath $RepoRoot '.cursor' 'hooks.json'); Names = @('command') },
+        @{ Path = (Join-AiGatesPath $RepoRoot '.claude' 'settings.json'); Names = @('command') },
+        @{ Path = (Join-AiGatesPath $RepoRoot '.codex' 'hooks.json'); Names = @('command') }
+    )
+    foreach ($file in $files) {
+        if (-not (Test-Path -LiteralPath $file.Path)) { continue }
+        try {
+            $raw = [System.IO.File]::ReadAllText($file.Path, [System.Text.Encoding]::UTF8)
+            $cfg = $raw | ConvertFrom-Json -ErrorAction Stop
+            Add-AiGatesHookCommandValues -Node $cfg -Sink $list -Names $file.Names
+        } catch { }
+    }
+    $copilot = Join-AiGatesPath $RepoRoot '.github' 'hooks' 'pm-gate.json'
+    if (Test-Path -LiteralPath $copilot) {
+        $names = @('bash', 'command')
+        if ($PlatformName -eq 'windows') { $names = @('powershell', 'command') }
+        try {
+            $raw = [System.IO.File]::ReadAllText($copilot, [System.Text.Encoding]::UTF8)
+            $cfg = $raw | ConvertFrom-Json -ErrorAction Stop
+            Add-AiGatesHookCommandValues -Node $cfg -Sink $list -Names $names
+        } catch { }
+    }
+    return @($list)
+}
+
 function Get-HooksRuntimeStatus {
-    # Interpreter availability ≠ this client has machine hooks (Trae = soft layer).
-    # Override for tests / Unix doctor from a machine that can run ps1:
+    # Interpreter availability is not proof this client invoked its hooks (Trae = soft layer).
+    # unix_pwsh keeps Wired false. Override for tests:
     #   $env:AI_GATES_HOOKS_RUNTIME = 'hooks_not_wired_no_pwsh'
-    param([bool]$CommandStartsWithPowershell = $true)
+    param(
+        [bool]$CommandStartsWithPowershell = $true,
+        [bool]$CommandUsesPwsh = $false,
+        [string]$Platform = ''
+    )
     $forced = [string]$env:AI_GATES_HOOKS_RUNTIME
     if (-not [string]::IsNullOrWhiteSpace($forced)) {
         $code = $forced.Trim()
-        $ok = ($code -ne 'hooks_not_wired_no_pwsh' -and $code -ne 'hooks_command_is_powershell')
-        return [ordered]@{ Interpreter = $ok; Wired = $ok; Code = $code }
+        $wired = $false
+        $interpreter = $false
+        if ($code -eq 'windows_powershell') { $wired = $true; $interpreter = $true }
+        elseif ($code -eq 'unix_pwsh') { $wired = $false; $interpreter = $true }
+        return [ordered]@{ Interpreter = $interpreter; Wired = $wired; Code = $code }
     }
-    $onWindows = $false
-    if ($env:OS -eq 'Windows_NT') { $onWindows = $true }
-    elseif ($PSVersionTable.PSEdition -eq 'Desktop') { $onWindows = $true }
-    elseif ($PSVersionTable.Platform -eq 'Win32NT') { $onWindows = $true }
-    if ($onWindows) {
+    $plat = $Platform
+    if ([string]::IsNullOrWhiteSpace($plat)) {
+        if (Get-Command Get-AiGatesPlatformName -ErrorAction SilentlyContinue) { $plat = Get-AiGatesPlatformName }
+        elseif ($env:OS -eq 'Windows_NT' -or $PSVersionTable.PSEdition -eq 'Desktop' -or $PSVersionTable.Platform -eq 'Win32NT') { $plat = 'windows' }
+        else { $plat = 'unix' }
+    }
+    if ($plat -eq 'windows') {
         return [ordered]@{ Interpreter = $true; Wired = $true; Code = 'windows_powershell' }
     }
-    $hasPowershell = [bool](Get-Command powershell -ErrorAction SilentlyContinue)
-    $hasPwsh = [bool](Get-Command pwsh -ErrorAction SilentlyContinue)
-    if ($CommandStartsWithPowershell -and -not $hasPowershell) {
-        return [ordered]@{ Interpreter = $hasPwsh; Wired = $false; Code = 'hooks_command_is_powershell' }
+    $hasPwsh = $false
+    if (Get-Command Find-AiGatesPwsh -ErrorAction SilentlyContinue) {
+        $hasPwsh = -not [string]::IsNullOrWhiteSpace([string](Find-AiGatesPwsh))
+    } else {
+        $hasPwsh = [bool](Get-Command pwsh -ErrorAction SilentlyContinue)
     }
-    if ($hasPwsh -or $hasPowershell) {
-        return [ordered]@{ Interpreter = $true; Wired = $true; Code = 'unix_pwsh' }
+    if ($CommandStartsWithPowershell -or -not $CommandUsesPwsh) {
+        if ($CommandStartsWithPowershell -or $hasPwsh) {
+            return [ordered]@{ Interpreter = $hasPwsh; Wired = $false; Code = 'hooks_command_is_powershell' }
+        }
+        return [ordered]@{ Interpreter = $false; Wired = $false; Code = 'hooks_not_wired_no_pwsh' }
+    }
+    if ($hasPwsh) {
+        return [ordered]@{ Interpreter = $true; Wired = $false; Code = 'unix_pwsh' }
     }
     return [ordered]@{ Interpreter = $false; Wired = $false; Code = 'hooks_not_wired_no_pwsh' }
 }
@@ -47,7 +119,8 @@ function Get-HooksPolicyReport {
         # Step 2（2026-08-03）BOM 扫描注入点：只进函数签名，不进脚本 param() 块——
         # 本文件刻意无 param() 块，避免 . 点源覆盖调用方 $repoRoot。
         [string]$HooksDir,
-        [string]$ScriptsDir
+        [string]$ScriptsDir,
+        [string]$Platform = ''
     )
 
     $issues = New-Object System.Collections.Generic.List[string]
@@ -67,7 +140,6 @@ function Get-HooksPolicyReport {
             foreach ($ev in $hooksCfg.hooks.PSObject.Properties) {
                 foreach ($entry in @($ev.Value)) {
                     $cmd = [string]$entry.command
-                    if ($cmd -match '(?i)^\s*powershell(\.exe)?\b') { $commandIsPowershell = $true }
                     if ([bool]$entry.failClosed) {
                         $issues.Add(("failClosed=true not allowed ({0}: {1})" -f $ev.Name, $cmd)) | Out-Null
                     }
@@ -148,13 +220,36 @@ function Get-HooksPolicyReport {
         }
     }
 
-    $runtime = Get-HooksRuntimeStatus -CommandStartsWithPowershell $commandIsPowershell
-    if (-not $runtime.Wired) {
-        if ($runtime.Code -eq 'hooks_command_is_powershell') {
-            $issues.Add("hooks_command_is_powershell: hook command is powershell but that executable is absent; pwsh alone does not start these hooks") | Out-Null
-        } else {
-            $issues.Add("hooks_not_wired_no_pwsh: macOS/Linux machine hooks need PowerShell 7+ (pwsh); do not report hooks wired") | Out-Null
+    $platName = $Platform
+    if ([string]::IsNullOrWhiteSpace($platName)) {
+        if (Get-Command Get-AiGatesPlatformName -ErrorAction SilentlyContinue) { $platName = Get-AiGatesPlatformName }
+        elseif ($env:OS -eq 'Windows_NT') { $platName = 'windows' }
+        else { $platName = 'unix' }
+    }
+    $activeCommands = @(Get-AiGatesActiveHookCommands -RepoRoot $RepoRoot -PlatformName $platName)
+    $sawPowershell = $false
+    $sawPwsh = $false
+    foreach ($activeCommand in $activeCommands) {
+        $kind = 'other'
+        if (Get-Command Get-AiGatesHookLaunchKind -ErrorAction SilentlyContinue) {
+            $kind = Get-AiGatesHookLaunchKind -Command $activeCommand
+        } elseif ($activeCommand -match '(?i)invoke-pwsh\.sh|(^|\s)pwsh(\.exe)?\b') {
+            $kind = 'pwsh'
+        } elseif ($activeCommand -match '(?i)^\s*powershell(\.exe)?\b') {
+            $kind = 'powershell'
         }
+        if ($kind -eq 'powershell') { $sawPowershell = $true }
+        elseif ($kind -eq 'pwsh' -or $kind -eq 'pwsh-shim') { $sawPwsh = $true }
+    }
+    if ($activeCommands.Count -eq 0) { $sawPowershell = $commandIsPowershell }
+    $commandIsPowershell = $sawPowershell
+    $commandUsesPwsh = ($sawPwsh -and -not $sawPowershell)
+
+    $runtime = Get-HooksRuntimeStatus -CommandStartsWithPowershell $commandIsPowershell -CommandUsesPwsh $commandUsesPwsh -Platform $Platform
+    if ($runtime.Code -eq 'hooks_command_is_powershell') {
+        $issues.Add("hooks_command_is_powershell: active hook command does not launch pwsh; pwsh on PATH does not start these hooks and is not client-wired") | Out-Null
+    } elseif ($runtime.Code -eq 'hooks_not_wired_no_pwsh') {
+        $issues.Add("hooks_not_wired_no_pwsh: macOS/Linux machine hooks need PowerShell 7+ (pwsh); do not report hooks wired") | Out-Null
     }
 
     return [ordered]@{

@@ -4,11 +4,15 @@
 # 宿主差异留在入口：允许时的字段名、会话键、Claude 是否把 .claude 当设施。
 
 # 本文件固定在 <仓库根>/.ai-gates/hooks/。点源时用本文件路径，不用调用者目录。
-if (-not $script:AiGatesDecisionRoot) {
-    $decisionFile = $PSCommandPath
-    if ([string]::IsNullOrWhiteSpace($decisionFile)) { $decisionFile = $MyInvocation.MyCommand.Path }
-    $decisionDir = Split-Path -Parent $decisionFile
-    $script:AiGatesDecisionRoot = [System.IO.Path]::GetFullPath((Join-Path $decisionDir '..\..'))
+$decisionFile = $PSCommandPath
+if ([string]::IsNullOrWhiteSpace($decisionFile)) { $decisionFile = $MyInvocation.MyCommand.Path }
+$decisionDir = Split-Path -Parent $decisionFile
+if (-not $script:AiGatesDecisionRoot -and -not [string]::IsNullOrWhiteSpace($decisionDir)) {
+    $script:AiGatesDecisionRoot = Split-Path -Parent (Split-Path -Parent $decisionDir)
+}
+if (-not (Get-Command Join-AiGatesPath -ErrorAction SilentlyContinue) -and -not [string]::IsNullOrWhiteSpace($decisionDir)) {
+    $aiGatesHostRuntime = Join-Path $decisionDir 'host-runtime.ps1'
+    if (Test-Path -LiteralPath $aiGatesHostRuntime) { . $aiGatesHostRuntime }
 }
 
 function Get-DangerousGitRules {
@@ -170,14 +174,14 @@ function Get-ItemCmdletWritePaths {
 function Test-AuthScriptInvoke {
     param([string]$CommandText)
     if ([string]::IsNullOrWhiteSpace($CommandText)) { return $false }
-    return [bool]($CommandText -match '(?i)(?:^|[\s''"\\/])(?:mark-pm-gate|mark-changelog-write|set-knife-state|mark-human-tested|enable-kill-switch|disable-kill-switch|collect-instability-prompt|invalidate-instability-event|enable-instability-stop-write|disable-instability-stop-write)\.ps1\b')
+    return [bool]($CommandText -match '(?i)(?:^|[\s''"\\/])(?:mark-pm-gate|mark-changelog-write|set-knife-state|mark-human-tested|enable-kill-switch|disable-kill-switch)\.ps1\b')
 }
 
 function Test-GateAuthStatePath {
     param([string]$FilePath)
     if ([string]::IsNullOrWhiteSpace($FilePath)) { return $false }
     $norm = $FilePath -replace '\\', '/'
-    return [bool]($norm -match '(?i)(?:^|/)hooks-log/(?:pm-gate\.json|changelog-writes\.json|knife-state\.json|instability-tasks\.json|instability-ledger\.jsonl|instability-stop-write\.json)$')
+    return [bool]($norm -match '(?i)(?:^|/)hooks-log/(?:pm-gate\.json|changelog-writes\.json|knife-state\.json)$')
 }
 
 function Test-KillSwitchPath {
@@ -185,6 +189,12 @@ function Test-KillSwitchPath {
     if ([string]::IsNullOrWhiteSpace($FilePath)) { return $false }
     $norm = $FilePath -replace '\\', '/'
     return [bool]($norm -match '(?i)(?:^|/)hooks-log/pm-gate-disabled$')
+}
+
+function ConvertTo-GateUtcTime {
+    param($Value)
+    if ($Value -is [DateTime]) { return $Value.ToUniversalTime() }
+    return [DateTime]::Parse([string]$Value).ToUniversalTime()
 }
 
 function Test-KillSwitchActive {
@@ -203,10 +213,10 @@ function Test-KillSwitchActive {
     if ([string]$obj.source -cne 'interactive-console') { return $false }
     if ([string]$obj.phrase -cne 'ENABLE KILL SWITCH') { return $false }
     if ([string]$obj.host -cne 'ConsoleHost') { return $false }
-    $confirmed = [string]$obj.confirmedAtUtc
-    if ([string]::IsNullOrWhiteSpace($confirmed)) { return $false }
+    $confirmed = $obj.confirmedAtUtc
+    if ([string]::IsNullOrWhiteSpace([string]$confirmed)) { return $false }
     try {
-        $at = [DateTime]::Parse($confirmed).ToUniversalTime()
+        $at = ConvertTo-GateUtcTime -Value $confirmed
     } catch { return $false }
     if ($at -gt [DateTime]::UtcNow.AddMinutes(5)) { return $false }
     return $true
@@ -250,7 +260,7 @@ function Test-SessionStampFresh {
     $entry = $obj.$SessionId
     if (-not $entry -or -not $entry.$StampName) { return $false }
     try {
-        $lastUtc = [DateTime]::Parse([string]$entry.$StampName).ToUniversalTime()
+        $lastUtc = ConvertTo-GateUtcTime -Value $entry.$StampName
     } catch { return $true }
     return (([DateTime]::UtcNow - $lastUtc).TotalMinutes -le $FreshnessMinutes)
 }
@@ -575,7 +585,7 @@ function Get-WriteGateVerdict {
 
     $authState = @($pathsIn | Where-Object { Test-GateAuthStatePath -FilePath $_ })
     if ($authState.Count -gt 0) {
-        $base = 'PM gate deny detail=gate_auth_state : pm-gate.json, changelog-writes.json, knife-state.json, instability-ledger.jsonl, instability-tasks.json, and instability-stop-write.json are written by the hooks and the official scripts. Do not write them from the editor or an explicit shell redirect.'
+        $base = 'PM gate deny detail=gate_auth_state : pm-gate.json, changelog-writes.json, and knife-state.json are written by the hooks and the official scripts. Do not write them from the editor or an explicit shell redirect.'
         return New-GateVerdict -Allow $false -Detail 'gate_auth_state' -Message (Complete-GateDeny -Detail 'gate_auth_state' -Base $base)
     }
 
@@ -632,8 +642,8 @@ function Get-WriteGateVerdict {
 function Resolve-UniqueParentConversationId {
     param([string]$ChildId)
     if ([string]::IsNullOrWhiteSpace($ChildId) -or $ChildId -eq 'unknown') { return $null }
-    $projectsRoot = Join-Path $env:USERPROFILE '.cursor\projects'
-    if (-not (Test-Path -LiteralPath $projectsRoot)) { return $null }
+    $projectsRoot = Get-AiGatesCursorProjectsRoot
+    if ([string]::IsNullOrWhiteSpace($projectsRoot) -or -not (Test-Path -LiteralPath $projectsRoot)) { return $null }
     $hits = New-Object System.Collections.Generic.List[string]
     try { $projDirs = [System.IO.Directory]::GetDirectories($projectsRoot) } catch { return $null }
     foreach ($proj in $projDirs) {
@@ -641,7 +651,7 @@ function Resolve-UniqueParentConversationId {
         if (-not [System.IO.Directory]::Exists($transcriptsRoot)) { continue }
         try { $parentDirs = [System.IO.Directory]::GetDirectories($transcriptsRoot) } catch { continue }
         foreach ($parentDir in $parentDirs) {
-            $childFile = Join-Path $parentDir ('subagents\' + $ChildId + '.jsonl')
+            $childFile = Join-AiGatesPath $parentDir 'subagents' ($ChildId + '.jsonl')
             if ([System.IO.File]::Exists($childFile)) { $hits.Add([System.IO.Path]::GetFileName($parentDir)) | Out-Null }
         }
     }
@@ -652,11 +662,11 @@ function Resolve-UniqueParentConversationId {
 function Test-ParentTranscriptHasRecentPm {
     param([string]$ParentConversationId)
     if ([string]::IsNullOrWhiteSpace($ParentConversationId) -or $ParentConversationId -eq 'unknown') { return $false }
-    $projectsRoot = Join-Path $env:USERPROFILE '.cursor\projects'
-    if (-not (Test-Path -LiteralPath $projectsRoot)) { return $false }
+    $projectsRoot = Get-AiGatesCursorProjectsRoot
+    if ([string]::IsNullOrWhiteSpace($projectsRoot) -or -not (Test-Path -LiteralPath $projectsRoot)) { return $false }
     try { $projDirs = [System.IO.Directory]::GetDirectories($projectsRoot) } catch { return $false }
     foreach ($proj in $projDirs) {
-        $file = Join-Path $proj ('agent-transcripts\' + $ParentConversationId + '\' + $ParentConversationId + '.jsonl')
+        $file = Join-AiGatesPath $proj 'agent-transcripts' $ParentConversationId ($ParentConversationId + '.jsonl')
         if (-not [System.IO.File]::Exists($file)) { continue }
         try {
             $info = New-Object System.IO.FileInfo $file
@@ -707,7 +717,7 @@ function Get-InheritedParentPmReason {
     $parentEntry = $Gate.$foundParent
     if ($parentEntry -and $parentEntry.lastPmAtUtc) {
         try {
-            $parentPmUtc = [DateTime]::Parse([string]$parentEntry.lastPmAtUtc).ToUniversalTime()
+            $parentPmUtc = ConvertTo-GateUtcTime -Value $parentEntry.lastPmAtUtc
             $parentAgeMinutes = ([DateTime]::UtcNow - $parentPmUtc).TotalMinutes
             if ($parentAgeMinutes -le 120) {
                 return ('window_pm_not_this_turn_inherited_parent_pm_age={0}min parent={1}' -f [Math]::Round($parentAgeMinutes, 1), $foundParent)
@@ -744,7 +754,7 @@ function Resolve-WriteGateVerdictFromFiles {
             $entry = $gate.$SessionId
             if ($entry -and $entry.lastPmAtUtc) {
                 try {
-                    $last = [DateTime]::Parse([string]$entry.lastPmAtUtc).ToUniversalTime()
+                    $last = ConvertTo-GateUtcTime -Value $entry.lastPmAtUtc
                     $ageMinutes = [int]([DateTime]::UtcNow - $last).TotalMinutes
                     if (([DateTime]::UtcNow - $last).TotalMinutes -le 120) { $own = 'Fresh' } else { $own = 'Stale' }
                 } catch { $own = 'Unparseable' }
@@ -764,7 +774,7 @@ function Resolve-WriteGateVerdictFromFiles {
                 $centry = $changelog.$SessionId
                 if ($centry -and $centry.lastChangelogWriteAtUtc) {
                     try {
-                        $clast = [DateTime]::Parse([string]$centry.lastChangelogWriteAtUtc).ToUniversalTime()
+                        $clast = ConvertTo-GateUtcTime -Value $centry.lastChangelogWriteAtUtc
                         $changelogAge = [int]([DateTime]::UtcNow - $clast).TotalMinutes
                         if (([DateTime]::UtcNow - $clast).TotalMinutes -le 120) { $changelogStamp = 'Fresh' } else { $changelogStamp = 'Stale' }
                     } catch { $changelogStamp = 'Unparseable' }

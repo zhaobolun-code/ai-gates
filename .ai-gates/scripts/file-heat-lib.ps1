@@ -1,5 +1,6 @@
 ﻿# File-heat helpers. ASCII-only source (Windows PS 5 parser).
 # ai_pass subtracts 1 from each file (not below 0) and remembers the subtracted amount.
+# ai_pass does not change last_result. Only human_fail / human_pass / expiry do.
 # human_fail adds that amount back, then adds 1. human_pass keeps the count and clears the memory.
 
 function U-Heat([int[]]$codes) {
@@ -104,7 +105,6 @@ function Apply-FileHeatEvent {
             if ([int]$f.fail_count -gt 0) { $delta = 1 }
             $f.fail_count = [int]$f.fail_count - $delta
             $f.unconfirmed_delta = [int]$f.unconfirmed_delta + $delta
-            $f.last_result = 'pass'
             $f.last_updated = $Day
         } elseif ($Event -eq 'human_fail') {
             $f.fail_count = [int]$f.fail_count + [int]$f.unconfirmed_delta + 1
@@ -124,8 +124,10 @@ function Clear-ExpiredFileHeat {
     param($Files, [datetime]$Now)
     $cut = $Now.Date.AddDays(-20).ToString('yyyy-MM-dd')
     foreach ($f in $Files) {
-        if ([string]::IsNullOrWhiteSpace([string]$f.last_fail_ts)) { continue }
-        if ([string]$f.last_fail_ts -lt $cut) {
+        $stamp = [string]$f.last_fail_ts
+        if ([string]::IsNullOrWhiteSpace($stamp)) { $stamp = [string]$f.last_updated }
+        if ([string]::IsNullOrWhiteSpace($stamp)) { continue }
+        if ($stamp -lt $cut) {
             $f.fail_count = 0
             $f.last_result = ''
             $f.unconfirmed_delta = 0
