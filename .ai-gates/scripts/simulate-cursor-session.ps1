@@ -73,7 +73,7 @@ function Invoke-HookScript {
     if (-not (Test-Path -LiteralPath $path)) { $path = Join-Path $scriptDir $ScriptName }
     $argList = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $path)
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "powershell"
+    $psi.FileName = (Get-Process -Id $PID).Path
     $psi.Arguments = ($argList | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join " "
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true

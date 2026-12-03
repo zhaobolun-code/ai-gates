@@ -139,7 +139,7 @@ $commitFile = Join-Path $repo (Join-Path ".ai-gates\scripts" $commitName)
 if (-not (Test-Path -LiteralPath $commitFile)) { throw "missing commit script: " + $commitFile }
 
 $psi = New-Object System.Diagnostics.ProcessStartInfo
-$psi.FileName = "powershell"
+$psi.FileName = (Get-Process -Id $PID).Path
 # dry-run only: do not pass the Apply switch (A2)
 $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$commitFile`" -PendingPath `"$OutPath`""
 $psi.UseShellExecute = $false

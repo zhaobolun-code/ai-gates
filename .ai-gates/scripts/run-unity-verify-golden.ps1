@@ -281,7 +281,7 @@ foreach ($scene in $targets) {
         $evArgs += @("-MinSumVolumeMl", ([string]$scene.minSumVolumeMl))
     }
 
-    $ev = Start-Process -FilePath "powershell" -ArgumentList $evArgs -Wait -PassThru -NoNewWindow
+    $ev = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $evArgs -Wait -PassThru -NoNewWindow
     $evExit = $ev.ExitCode
 
     if ((Test-Path -LiteralPath $jsonOut)) {

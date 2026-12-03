@@ -14,7 +14,7 @@ $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
 $hooksClaudeDir = Join-Path $PSScriptRoot '..\hooks\claude'
-$tmpRoot = Join-Path $env:TEMP ("claude-hooks-test-" + [Guid]::NewGuid().ToString('N'))
+$tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("claude-hooks-test-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
 
 $passed = 0

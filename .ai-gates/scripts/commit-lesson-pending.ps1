@@ -182,7 +182,7 @@ if (-not (Test-Path -LiteralPath $rejectScript)) {
     throw "missing test-publish-reject.ps1"
 }
 $psi = New-Object System.Diagnostics.ProcessStartInfo
-$psi.FileName = "powershell"
+$psi.FileName = (Get-Process -Id $PID).Path
 $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$rejectScript`" -PendingPath `"$PendingPath`""
 $psi.UseShellExecute = $false
 $psi.RedirectStandardOutput = $true

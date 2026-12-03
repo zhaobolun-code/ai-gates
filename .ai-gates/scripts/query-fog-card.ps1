@@ -289,7 +289,7 @@ function Fail-SC([string]$msg) {
 
 function Invoke-Child([string]$file, [string]$argLine) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "powershell"
+    $psi.FileName = (Get-Process -Id $PID).Path
     $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$file`" $argLine"
     $psi.UseShellExecute = $false
     $psi.RedirectStandardOutput = $true

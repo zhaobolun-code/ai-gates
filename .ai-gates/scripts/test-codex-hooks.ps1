@@ -13,7 +13,7 @@ $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
 $hooksCodexDir = Join-Path $PSScriptRoot '..\hooks\codex'
-$tmpRoot = Join-Path $env:TEMP ("codex-hooks-test-" + [Guid]::NewGuid().ToString('N'))
+$tmpRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("codex-hooks-test-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tmpRoot -Force | Out-Null
 
 $passed = 0

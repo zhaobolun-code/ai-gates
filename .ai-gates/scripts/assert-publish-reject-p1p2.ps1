@@ -35,13 +35,13 @@ function Write-Utf8Bom([string]$path, [string]$text) {
 
 function Invoke-Ps1([string]$file, [string[]]$argList) {
     $all = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $file) + $argList
-    $p = Start-Process -FilePath "powershell" -ArgumentList $all -Wait -PassThru -NoNewWindow
+    $p = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList $all -Wait -PassThru -NoNewWindow
     return [int]$p.ExitCode
 }
 
 function Invoke-Ps1Capture([string]$file, [string[]]$argList) {
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "powershell"
+    $psi.FileName = (Get-Process -Id $PID).Path
     $quoted = @()
     foreach ($a in (@("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $file) + $argList)) {
         $quoted += ('"' + ($a -replace '"', '\"') + '"')

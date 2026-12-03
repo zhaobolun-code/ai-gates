@@ -225,11 +225,27 @@ try {
     & $hostExe -NoProfile -ExecutionPolicy Bypass -File $linkScript -RepoRoot $unixFx -PlatformHookCommands unix
     Assert-Mac 'unix-mode linker is idempotent' ($LASTEXITCODE -eq 0) "exit=$LASTEXITCODE"
     Assert-Mac 'unix-mode relink preserves unrelated codex files' ((Test-Path -LiteralPath $codexPrivate) -and [IO.File]::ReadAllText($codexPrivate) -eq 'keep private configuration') $codexPrivate
+    # SessionStart drift checks must read this generated layout as healthy and still catch hand edits.
+    Assert-Mac 'drift check accepts generated cursor hooks' (Test-AiGatesHookFileCurrent -Path (Join-Path $unixFx '.cursor\hooks.json') -CanonicalPath (Join-Path $unixFx '.ai-gates\hooks.json')) ''
+    Assert-Mac 'drift check accepts generated claude settings' (Test-AiGatesHookFileCurrent -Path (Join-Path $unixFx '.claude\settings.json') -CanonicalPath (Join-Path $unixFx '.ai-gates\claude\settings.json')) ''
+    $codexIssues = @(Get-AiGatesCodexLayoutIssues -RepoRoot $unixFx)
+    if (Test-AiGatesWindowsHost) {
+        Assert-Mac 'windows drift check still reports a real .codex dir' ($codexIssues.Count -eq 1 -and $codexIssues[0] -match 'real dir') ($codexIssues -join '; ')
+    } else {
+        Assert-Mac 'drift check accepts the unix .codex layout' ($codexIssues.Count -eq 0) ($codexIssues -join '; ')
+        $codexHooks = Join-Path $unixFx '.codex\hooks.json'
+        $codexHooksBefore = [System.IO.File]::ReadAllBytes($codexHooks)
+        Write-Utf8 $codexHooks '{"hooks":{}}'
+        $tampered = @(Get-AiGatesCodexLayoutIssues -RepoRoot $unixFx)
+        [System.IO.File]::WriteAllBytes($codexHooks, $codexHooksBefore)
+        Assert-Mac 'drift check flags an edited .codex/hooks.json' ($tampered.Count -eq 1 -and $tampered[0] -match 'hooks\.json') ($tampered -join '; ')
+    }
     $marked = $unixBody.TrimEnd() + ",`"custom`":true}`n"
     Write-Utf8 (Join-Path $unixFx '.cursor\hooks.json') $marked
     & $hostExe -NoProfile -ExecutionPolicy Bypass -File $linkScript -RepoRoot $unixFx -PlatformHookCommands unix
     $afterCustom = [System.IO.File]::ReadAllText((Join-Path $unixFx '.cursor\hooks.json'), $utf8)
     Assert-Mac 'unix-mode linker refuses a custom hooks file' ($LASTEXITCODE -eq 1 -and $afterCustom -eq $marked) "exit=$LASTEXITCODE body=$afterCustom"
+    Assert-Mac 'drift check flags an edited generated hooks file' (-not (Test-AiGatesHookFileCurrent -Path (Join-Path $unixFx '.cursor\hooks.json') -CanonicalPath (Join-Path $unixFx '.ai-gates\hooks.json'))) ''
 
     $bash = $null
     foreach ($candidate in @($env:AI_GATES_BASH, 'D:\Program Files\Git\bin\bash.exe', 'C:\Program Files\Git\bin\bash.exe')) {
@@ -422,6 +438,8 @@ bash --noprofile --norc "$link" --repo-root "$root"
         if (Test-Path -LiteralPath $linkedHooks) { $linkedText = [System.IO.File]::ReadAllText($linkedHooks, $utf8) }
         $centralStill = [System.IO.File]::ReadAllText((Join-Path $linkFx '.ai-gates\hooks.json'), $utf8)
         Assert-Mac 'bash linker writes shim commands without editing canonical' ($proc4.ExitCode -eq 0 -and $linkedText.Contains('invoke-pwsh.sh') -and $centralStill.Contains('powershell -NoProfile')) "exit=$($proc4.ExitCode) stderr=$linkErr stdout=$linkOut body=$linkedText"
+        # The bash and PowerShell generators must agree byte for byte, or drift checks misfire on unix.
+        Assert-Mac 'drift check accepts bash-generated cursor hooks' (Test-AiGatesHookFileCurrent -Path $linkedHooks -CanonicalPath (Join-Path $linkFx '.ai-gates\hooks.json')) $linkedText
         $psi5 = New-Object System.Diagnostics.ProcessStartInfo
         $psi5.FileName = $bash
         $psi5.Arguments = $psi4.Arguments

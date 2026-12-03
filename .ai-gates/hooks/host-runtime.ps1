@@ -229,6 +229,62 @@ function Remove-AiGatesFileName {
     [System.IO.File]::Delete($item.FullName)
 }
 
+function Get-AiGatesGeneratedHookBytes {
+    # The exact bytes link-platform writes for a unix hook command file: canonical text (BOM dropped),
+    # powershell launchers rewritten to the pwsh shim, UTF-8 without BOM.
+    param([byte[]]$CanonicalBytes, [string]$Shim = '')
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    $canonicalText = $utf8.GetString($CanonicalBytes)
+    if ($canonicalText.Length -gt 0 -and [int][char]$canonicalText[0] -eq 0xFEFF) {
+        $canonicalText = $canonicalText.Substring(1)
+    }
+    return $utf8.GetBytes((Convert-AiGatesHookCommandText -Text $canonicalText -Shim $Shim))
+}
+
+function Test-AiGatesHookFileCurrent {
+    # A real (non-link) hook command file is healthy in exactly two shapes: a byte copy of the canonical file
+    # (Windows hardlink / copy portal) or the generated shim form (unix layout). Anything else is drift.
+    param([string]$Path, [string]$CanonicalPath)
+    if (-not (Test-Path -LiteralPath $Path) -or -not (Test-Path -LiteralPath $CanonicalPath)) { return $false }
+    $destBytes = [System.IO.File]::ReadAllBytes($Path)
+    $canonicalBytes = [System.IO.File]::ReadAllBytes($CanonicalPath)
+    if (Test-AiGatesSameBytes -Left $destBytes -Right $canonicalBytes) { return $true }
+    return (Test-AiGatesSameBytes -Left $destBytes -Right (Get-AiGatesGeneratedHookBytes -CanonicalBytes $canonicalBytes))
+}
+
+function Get-AiGatesCodexLayoutIssues {
+    # .codex is healthy as a link to .ai-gates/codex (Windows) or as the unix layout from link-platform:
+    # a real directory with config.toml linked/copied from the central file and a current generated hooks.json.
+    param([string]$RepoRoot)
+    $issues = New-Object System.Collections.Generic.List[string]
+    $codex = Join-AiGatesPath $RepoRoot '.codex'
+    $centralCodex = Join-AiGatesPath $RepoRoot '.ai-gates' 'codex'
+    if (-not (Test-Path -LiteralPath $codex)) {
+        $issues.Add("portal missing: .codex (run link-platform)") | Out-Null
+        return @($issues)
+    }
+    $it = Get-Item -LiteralPath $codex -Force
+    if ($it.Attributes -band [IO.FileAttributes]::ReparsePoint) { return @($issues) }
+    if (Test-AiGatesWindowsHost) {
+        # Windows layout is a junction; a real directory is the pre-junction layout that link-platform.ps1 migrates.
+        $issues.Add(".codex is a real dir (run link-platform.ps1 to auto-migrate)") | Out-Null
+        return @($issues)
+    }
+    $config = Join-AiGatesPath $codex 'config.toml'
+    $centralConfig = Join-AiGatesPath $centralCodex 'config.toml'
+    if (-not (Test-Path -LiteralPath $config)) {
+        $issues.Add(".codex is a real dir without config.toml (run link-platform)") | Out-Null
+    } elseif (-not (Get-Item -LiteralPath $config -Force).LinkType -and (Test-Path -LiteralPath $centralConfig) -and
+        -not (Test-AiGatesSameBytes -Left ([System.IO.File]::ReadAllBytes($config)) -Right ([System.IO.File]::ReadAllBytes($centralConfig)))) {
+        $issues.Add("stale real file: .codex/config.toml differs from .ai-gates/codex/config.toml (run link-platform)") | Out-Null
+    }
+    $hooks = Join-AiGatesPath $codex 'hooks.json'
+    if (-not (Test-AiGatesHookFileCurrent -Path $hooks -CanonicalPath (Join-AiGatesPath $centralCodex 'hooks.json'))) {
+        $issues.Add(".codex is a real dir whose hooks.json is not generated from .ai-gates/codex/hooks.json (run link-platform)") | Out-Null
+    }
+    return @($issues)
+}
+
 function Sync-AiGatesGeneratedHookFile {
     param(
         [Parameter(Mandatory = $true)][string]$CanonicalPath,
@@ -238,14 +294,8 @@ function Sync-AiGatesGeneratedHookFile {
     if (-not (Test-Path -LiteralPath $CanonicalPath)) {
         return [ordered]@{ Status = 'conflict'; Detail = "canonical hook file missing: $CanonicalPath" }
     }
-    $utf8 = New-Object System.Text.UTF8Encoding $false
     $canonicalBytes = [System.IO.File]::ReadAllBytes($CanonicalPath)
-    $canonicalText = $utf8.GetString($canonicalBytes)
-    if ($canonicalText.Length -gt 0 -and [int][char]$canonicalText[0] -eq 0xFEFF) {
-        $canonicalText = $canonicalText.Substring(1)
-    }
-    $generatedText = Convert-AiGatesHookCommandText -Text $canonicalText -Shim $Shim
-    $generatedBytes = $utf8.GetBytes($generatedText)
+    $generatedBytes = Get-AiGatesGeneratedHookBytes -CanonicalBytes $canonicalBytes -Shim $Shim
     $sourceHash = Get-AiGatesSha256Hex -Bytes $canonicalBytes
     $generatedHash = Get-AiGatesSha256Hex -Bytes $generatedBytes
     $stampPath = $DestinationPath + '.aigates-generated'

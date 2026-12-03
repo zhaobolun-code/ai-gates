@@ -51,6 +51,10 @@ function Test-Bom {
 
 function Test-PortalHealth {
     param([string]$RepoRoot)
+    # Dot-sourced in this function's scope: the helpers are only needed here.
+    if (-not (Get-Command Test-AiGatesHookFileCurrent -ErrorAction SilentlyContinue)) {
+        . (Join-Path (Split-Path -Parent $PSScriptRoot) 'host-runtime.ps1')
+    }
     $issues = New-Object System.Collections.Generic.List[string]
     $central = Join-Path $RepoRoot '.ai-gates'
     foreach ($d in @('skills', 'hooks', 'scripts', 'rules')) {
@@ -75,21 +79,14 @@ function Test-PortalHealth {
     } else {
         $it = Get-Item -LiteralPath $hooksLink -Force
         if (-not $it.LinkType) {
-            $h1 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($hooksLink))) -replace '-','')
-            $h2 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($centralHooks))) -replace '-','')
-            if ($h1 -ne $h2) {
-                $issues.Add("stale real file: .cursor/hooks.json differs from .ai-gates/hooks.json (delete it, then run link-platform.ps1)") | Out-Null
+            # Healthy real file = canonical copy (Windows) or the generated pwsh-shim form (unix link-platform).
+            if (-not (Test-AiGatesHookFileCurrent -Path $hooksLink -CanonicalPath $centralHooks)) {
+                $issues.Add("stale real file: .cursor/hooks.json is neither .ai-gates/hooks.json nor its generated form (delete it, then run link-platform)") | Out-Null
             }
         }
     }
-    $codex = Join-Path $RepoRoot '.codex'
-    if (-not (Test-Path -LiteralPath $codex)) {
-        $issues.Add("portal missing: .codex (run link-platform.ps1)") | Out-Null
-    } else {
-        $it = Get-Item -LiteralPath $codex -Force
-        if (-not ($it.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
-            $issues.Add(".codex is a real dir (run link-platform.ps1 to auto-migrate)") | Out-Null
-        }
+    foreach ($codexIssue in @(Get-AiGatesCodexLayoutIssues -RepoRoot $RepoRoot)) {
+        $issues.Add($codexIssue) | Out-Null
     }
     return @($issues)
 }
@@ -129,7 +126,8 @@ try {
                 foreach ($group in @($ev.Value)) {
                     foreach ($handler in @($group.hooks)) {
                         if ($handler.type -eq 'command' -and $handler.command) {
-                            $m = [Regex]::Match([string]$handler.command, '-File\s+([^\s"]+)')
+                            # Windows form: powershell ... -File <script>; unix generated form: /bin/sh <shim>/invoke-pwsh.sh <script>
+                            $m = [Regex]::Match([string]$handler.command, '(?:-File|invoke-pwsh\.sh"?)\s+"?([^\s"]+)')
                             if ($m.Success) { $foundScripts.Add($m.Groups[1].Value.Trim('"')) | Out-Null }
                         }
                     }

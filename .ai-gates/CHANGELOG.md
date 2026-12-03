@@ -1,9 +1,10 @@
 # AI-Gates 版本变更
 
-**当前 LTS**：v6.0.3。每个版本条目合并该版本发布前未单独升版的用户向修改；实现细节、文件清单、决策与验证记录见 [`CHANGELOG.maintenance.md`](./CHANGELOG.maintenance.md)，该文件不随包发布。
+**当前 LTS**：v6.0.4。每个版本条目合并该版本发布前未单独升版的用户向修改；实现细节、文件清单、决策与验证记录见 [`CHANGELOG.maintenance.md`](./CHANGELOG.maintenance.md)，该文件不随包发布。
 
 ## 6.x
 
+- **6.0.4** — Linux / macOS 上的会话漂移检查把 link-platform 生成的 hook 文件和 .codex 目录视为正常，手改仍会报漂移；测试与工具脚本改用当前 PowerShell 宿主和跨平台临时目录，修复 Ubuntu CI。
 - **6.0.3** — 校验改为使用 .NET SHA256，不再依赖 Get-FileHash（避免 Windows CI 在 pwsh 7 拉起的 5.1 会话里找不到该命令）；Linux 测试改用当前宿主启动，并修正 unix-mode / bash linker 夹具与 A12 解析失败夹具。
 - **6.0.2** — 修正文件热度：AI 自测通过不再把 last_result 写成 pass，过期判断在缺少失败时间戳时回退到 last_updated；接入 pwsh 宿主接线；删除不稳度账本；发布包排除 unity-skills-eval；补齐公开仓 CI；Codex 接线自检在项目缺少 AGENTS.md 时不再误报为硬失败。
 - **6.0.1** — 汇总 6.0.0 后的未升版改动：Direct 短窗纳入记录；AI 自测只递减文件热度，人测决定结果；简化冷启动和健康检查入口；默认 Express，Auto 仅由用户点名；API、存档、跨模块不自动升道；补齐审核、安装、发布和证据校验口径。

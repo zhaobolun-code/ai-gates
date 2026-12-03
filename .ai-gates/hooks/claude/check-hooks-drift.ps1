@@ -53,6 +53,10 @@ function Test-Bom {
 
 function Test-PortalHealth {
     param([string]$RepoRoot)
+    # Dot-sourced in this function's scope: the helpers are only needed here.
+    if (-not (Get-Command Test-AiGatesHookFileCurrent -ErrorAction SilentlyContinue)) {
+        . (Join-Path (Split-Path -Parent $PSScriptRoot) 'host-runtime.ps1')
+    }
     $issues = New-Object System.Collections.Generic.List[string]
     $central = Join-Path $RepoRoot '.ai-gates'
     # .claude/settings.json：文件传送门（硬链接或与中央一致）
@@ -63,10 +67,9 @@ function Test-PortalHealth {
     } else {
         $it = Get-Item -LiteralPath $settingsLink -Force
         if (-not $it.LinkType) {
-            $h1 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($settingsLink))) -replace '-','')
-            $h2 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($centralSettings))) -replace '-','')
-            if ($h1 -ne $h2) {
-                $issues.Add("stale real file: .claude/settings.json differs from .ai-gates/claude/settings.json (delete it, then run link-platform.ps1)") | Out-Null
+            # Healthy real file = canonical copy (Windows) or the generated pwsh-shim form (unix link-platform).
+            if (-not (Test-AiGatesHookFileCurrent -Path $settingsLink -CanonicalPath $centralSettings)) {
+                $issues.Add("stale real file: .claude/settings.json is neither .ai-gates/claude/settings.json nor its generated form (delete it, then run link-platform)") | Out-Null
             }
         }
     }
@@ -121,7 +124,8 @@ try {
                 foreach ($group in @($ev.Value)) {
                     foreach ($handler in @($group.hooks)) {
                         if ($handler.type -eq 'command' -and $handler.command) {
-                            $m = [Regex]::Match([string]$handler.command, '-File\s+([^\s"]+)')
+                            # Windows form: powershell ... -File <script>; unix generated form: /bin/sh <shim>/invoke-pwsh.sh <script>
+                            $m = [Regex]::Match([string]$handler.command, '(?:-File|invoke-pwsh\.sh"?)\s+"?([^\s"]+)')
                             if ($m.Success) { $foundScripts.Add($m.Groups[1].Value.Trim('"')) | Out-Null }
                         }
                     }

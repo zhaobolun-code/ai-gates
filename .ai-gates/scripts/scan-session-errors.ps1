@@ -110,7 +110,7 @@ function Invoke-Draft([string]$repo, [string]$outPath, [string]$key, [string]$de
     $draft = Join-Path $repo ".ai-gates\scripts\draft-lesson-pending.ps1"
     $fail = "[FAIL] $key :: $detail"
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "powershell"
+    $psi.FileName = (Get-Process -Id $PID).Path
     # 禁止传 -Apply（draft-lesson-pending 默认不把 Apply 传给 commit）
     $psi.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$draft`" -FailText `"$fail`" -OutPath `"$outPath`""
     $psi.UseShellExecute = $false

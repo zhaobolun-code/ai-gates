@@ -7,7 +7,7 @@ function Assert-Case {
     else { Write-Host "FAIL $Name $Detail"; $script:failed++ }
 }
 
-$root = Join-Path $env:TEMP ("evidence-gates-" + [Guid]::NewGuid().ToString('N'))
+$root = Join-Path ([System.IO.Path]::GetTempPath()) ("evidence-gates-" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $root -Force | Out-Null
 try {
     $collect = Join-Path $PSScriptRoot 'collect-acceptance-evidence.ps1'
