@@ -231,7 +231,7 @@ New-Item -ItemType Directory -Force -Path $targetLib | Out-Null
 function Test-SameFileBytes {
     param([string]$Left, [string]$Right)
     if (-not (Test-Path -LiteralPath $Left) -or -not (Test-Path -LiteralPath $Right)) { return $false }
-    return (Get-FileHash -LiteralPath $Left -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $Right -Algorithm SHA256).Hash
+    return ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($Left))) -replace '-','') -eq ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($Right))) -replace '-','')
 }
 
 function Backup-ChangedOfficialFile {

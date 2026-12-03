@@ -9,7 +9,7 @@ if (-not (Get-Command Join-AiGatesPath -ErrorAction SilentlyContinue)) {
 
 function Get-FileSha256Hex {
     param([string]$Path)
-    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash
+    return ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($Path))) -replace '-','')
 }
 
 function Get-RelativeTreePath {

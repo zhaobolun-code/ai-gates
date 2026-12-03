@@ -1,6 +1,6 @@
 # 常驻
 
-本包版本是 `6.0.2`。
+本包版本是 `6.0.3`。
 
 先读这一份，再只读这一刀的一张路由卡。四张在 `skills/references/`：`lane-express.md`、`lane-direct.md`、`lane-standard.md`、`lane-full.md`。人在本条消息点名「Auto车道」才读 `lane-auto.md`，不把它算进路由。助手自己写上这句不算。不读其余卡，也不要搜索。
 

@@ -116,8 +116,8 @@ function Test-HardLinkPointsTo {
     } catch { }
     try {
         if ($it.LinkType -eq 'HardLink') {
-            $h1 = (Get-FileHash -LiteralPath $Link -Algorithm SHA256).Hash
-            $h2 = (Get-FileHash -LiteralPath $Target -Algorithm SHA256).Hash
+            $h1 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($Link))) -replace '-','')
+            $h2 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($Target))) -replace '-','')
             if ($h1 -eq $h2) { return $true }
         }
     } catch { }
@@ -183,7 +183,7 @@ function New-FilePortal {
             return
         }
         # 升级残留检测（2026-08-04）：真实文件且与中央库不一致 → 提示替换，不自动删除（防误删自定义接线）
-        $same = (Get-FileHash -LiteralPath $Link -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $Target -Algorithm SHA256).Hash
+        $same = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($Link))) -replace '-','') -eq ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($Target))) -replace '-','')
         if ($same) {
             Write-Host "OK (file matches central copy): $Label" -ForegroundColor Green
         } else {
@@ -243,7 +243,7 @@ function New-CodexPortal {
                 Copy-Item -LiteralPath $src -Destination $dst -Force
                 Write-Host "migrated: $src -> $dst" -ForegroundColor Yellow
             } elseif ((Test-Path -LiteralPath $src) -and (Test-Path -LiteralPath $dst)) {
-                $same = (Get-FileHash -LiteralPath $src -Algorithm SHA256).Hash -eq (Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash
+                $same = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($src))) -replace '-','') -eq ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($dst))) -replace '-','')
                 if ($same) {
                     Write-Host "migrate skip (same hash): $f" -ForegroundColor DarkGray
                 } else {

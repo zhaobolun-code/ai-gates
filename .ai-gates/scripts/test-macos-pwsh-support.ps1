@@ -167,10 +167,12 @@ try {
     $parse = Get-WriteGateVerdict -HostName cursor -Paths @('Assets/Foo.cs') -ParseFailed $true -OwnPm Fresh
     Assert-Mac 'malformed write still fail-opens' ($parse.Allow -and $parse.Detail -eq 'parse_failed_fail_open') $parse.Detail
 
+    # Shared fixture for the Windows hardlink block and the unix-mode / bash linker blocks below. Defining it only inside the Windows branch left it empty on Linux.
+    $sample = "{`"command`":`"powershell -NoProfile -ExecutionPolicy Bypass -File .cursor/hooks/pre-shell-gate.ps1`",`"failClosed`":false}`n"
+
     if (Test-AiGatesWindowsHost) {
         $canon = Join-Path $fx 'canon-hooks.json'
         $dest = Join-Path $fx 'dest-hooks.json'
-        $sample = "{`"command`":`"powershell -NoProfile -ExecutionPolicy Bypass -File .cursor/hooks/pre-shell-gate.ps1`",`"failClosed`":false}`n"
         Write-Utf8 $canon $sample
         $canonBefore = [System.IO.File]::ReadAllBytes($canon)
         New-Item -ItemType HardLink -Path $dest -Target $canon | Out-Null

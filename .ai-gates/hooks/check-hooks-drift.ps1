@@ -62,8 +62,8 @@ function Test-PortalHealth {
     } else {
         $it = Get-Item -LiteralPath $hooksLink -Force
         if (-not $it.LinkType) {
-            $h1 = (Get-FileHash -LiteralPath $hooksLink -Algorithm SHA256).Hash
-            $h2 = (Get-FileHash -LiteralPath $centralHooks -Algorithm SHA256).Hash
+            $h1 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($hooksLink))) -replace '-','')
+            $h2 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($centralHooks))) -replace '-','')
             if ($h1 -ne $h2) {
                 $issues.Add("stale real file: .cursor/hooks.json differs from .ai-gates/hooks.json (delete it, then run link-platform.ps1)") | Out-Null
             }

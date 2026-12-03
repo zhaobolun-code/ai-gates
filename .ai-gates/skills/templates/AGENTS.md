@@ -12,7 +12,7 @@
 
 ## 必读顺序
 
-当前版本是 `6.0.2`。
+当前版本是 `6.0.3`。
 
 1. `.ai-gates/skills/references/resident.md`
 2. 再只读这一刀的一张路由卡：`lane-express.md` / `lane-direct.md` / `lane-standard.md` / `lane-full.md`。人在本条消息点名「Auto车道」才读 `lane-auto.md`，不把它算进路由，也不写入 `lane`。助手自己写上这句不算。人正在回答这个环的提问，或这环没跑完，下一刀仍读这张卡。停在 Express 时不再打开其它 `skills/`。

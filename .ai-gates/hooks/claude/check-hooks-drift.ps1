@@ -63,8 +63,8 @@ function Test-PortalHealth {
     } else {
         $it = Get-Item -LiteralPath $settingsLink -Force
         if (-not $it.LinkType) {
-            $h1 = (Get-FileHash -LiteralPath $settingsLink -Algorithm SHA256).Hash
-            $h2 = (Get-FileHash -LiteralPath $centralSettings -Algorithm SHA256).Hash
+            $h1 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($settingsLink))) -replace '-','')
+            $h2 = ([BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash([System.IO.File]::ReadAllBytes($centralSettings))) -replace '-','')
             if ($h1 -ne $h2) {
                 $issues.Add("stale real file: .claude/settings.json differs from .ai-gates/claude/settings.json (delete it, then run link-platform.ps1)") | Out-Null
             }

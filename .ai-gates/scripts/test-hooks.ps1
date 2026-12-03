@@ -57,7 +57,8 @@ function Invoke-HookScript {
         }
     }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = "powershell"
+    # Same host as the running test (powershell.exe on Windows 5.1, pwsh on macOS/Linux); a hardcoded "powershell" does not exist on Linux.
+    $psi.FileName = (Get-Process -Id $PID).Path
     $psi.Arguments = ($argList | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }) -join " "
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
@@ -785,10 +786,11 @@ try {
     $gateParse = Get-Content -LiteralPath $gateFile -Raw -Encoding UTF8 | ConvertFrom-Json
     $gateParse | Add-Member -NotePropertyName $convParse -NotePropertyValue ([pscustomobject]@{ lastPmAtUtc = [DateTime]::UtcNow.ToString('o'); snippet = '[PM] parse-fail' }) -Force
     $gateParse | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $gateFile -Encoding UTF8
-    $brokenMain = '{"conversation_id":"' + $convParse + '","tool_input":{"path":"Assets/Foo.cs","old_string":"x",}}'
+    # 截断的 JSON：pwsh 7 (Newtonsoft) 接受尾逗号，不算解析失败，所以不用 "x",}} 这种夹具。
+    $brokenMain = '{"conversation_id":"' + $convParse + '","tool_input":{"path":"Assets/Foo.cs","old_string":"x"'
     $r = Invoke-HookScript -ScriptName "pm-gate-check.ps1" -StdinJson $brokenMain
     Assert-Test "A12 parse fail: business .cs stays open" ((Get-Permission $r.Stdout) -eq "allow" -and $r.Stdout -match "parse_failed_fail_open") "stdout=$($r.Stdout)"
-    $brokenChild = '{"conversation_id":"' + $convNone + '","tool_input":{"path":"Assets/Foo.cs","old_string":"x",}}'
+    $brokenChild = '{"conversation_id":"' + $convNone + '","tool_input":{"path":"Assets/Foo.cs","old_string":"x"'
     $r = Invoke-HookScript -ScriptName "pm-gate-check.ps1" -StdinJson $brokenChild
     Assert-Test "A12 parse fail: no own [PM] + business .cs allow" ((Get-Permission $r.Stdout) -eq "allow" -and $r.Stdout -match "parse_failed_fail_open") "stdout=$($r.Stdout)"
 
